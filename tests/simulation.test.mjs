@@ -104,7 +104,31 @@ test('fall recovery retains cultures and friends, save restores checkpoint and b
   const restored=createGame(JSON.stringify(serializeGame(s)));assert.equal(restored.samples[0].collected,true);assert.equal(restored.insects[0].state,'calm');
   const bridgeSaved={...serializeGame(s),levelIndex:2,current:{samples:[],calmed:['sleeper'],pickups:[],checkpoint:{id:'span-rest',x:4690,y:1058}}};
   const bridge=createGame(bridgeSaved);assert.equal(bridge.platforms.find(p=>p.id==='sleeper-bridge').active,true);assert.equal(bridge.checkpoint.id,'span-rest');
+  assert.equal(bridge.insects.find(i=>i.id==='sleeper').bridgeProgress,1,'restored bridge is fully visible immediately');
   restartCheckpoint(bridge);assert.equal(bridge.player.x,4690);
+});
+
+test('an actually befriended companion keeps pace through sustained movement and turns',()=>{
+  const s=createGame();tick(s,{},.2);collectStation(s,0);
+  const friend=s.insects.find(i=>i.id==='insect-0');
+  assert.equal(friend.state,'calm');assert.equal(s.stats.calmed,1);
+  const beginX=s.player.x;
+  for(const direction of ['left','right']) {
+    for(let n=0;n<2.5/DT;n++) {
+      const oldX=friend.x;
+      tick(s,{[direction]:true});
+      assert.ok(Math.abs(friend.x-oldX)<=701*DT,'catchup stays continuous');
+      if(n>1.2/DT) {
+        const trail=(s.player.x-friend.x)*s.player.facing;
+        assert.ok(trail>65&&trail<155,`natural trailing distance ${trail}`);
+      }
+    }
+  }
+  assert.ok(Math.abs(s.player.x-beginX)<100,'movement test traversed and returned along the actual trail');
+  assert.equal(s.stats.calmed,1,'following never changes discovery count');
+  const restored=createGame(serializeGame(s));
+  assert.equal(restored.insects.find(i=>i.id===friend.id).state,'calm');
+  assert.equal(restored.stats.calmed,1);
 });
 
 test('holding charm through an actual collision cannot buy friendship by tanking',()=>{
@@ -121,6 +145,23 @@ test('holding charm through an actual collision cannot buy friendship by tanking
   until(s,()=>i.state==='recover'&&!i.hitThisPass&&i.charmable,{},10,'retreat earns a clean next pass');
   until(s,()=>i.state==='calm',{charm:true},3,'first guardian listens after safe retreat');
   assert.equal(s.stats.calmed,1);
+});
+
+test('close skimmer and moth cue a jump before the fast pass, then tell the player to stay clear',()=>{
+  for(const type of ['skimmer','moth']) {
+    const s=createGame({version:1,levelIndex:1,current:{}}),i=s.insects.find(q=>q.type===type),top=s.platforms.find(p=>p.id===i.perchId);
+    s.player.x=i.x-39;s.player.y=top.y-s.player.h;s.player.grounded=true;s.player.invulnerable=0;
+    i.state='warning';i.phase=i.warningDuration-.42;i.dir=-1;
+    tick(s);assert.equal(s.encounter.cue,'brace');assert.match(s.encounter.text,/Step back/);
+    i.phase=i.warningDuration-.3;
+    tick(s);assert.equal(s.encounter.cue,'jump','anticipation is explicit before attack');
+    tick(s,{jump:true,jumpPressed:true});
+    until(s,()=>i.state==='attack',{jump:true},1,'anticipated pass starts');
+    assert.equal(s.encounter.cue,'avoid');assert.match(s.encounter.text,/Stay clear/);
+    until(s,()=>i.state==='recover',{jump:true},2,'anticipated pass ends');
+    assert.equal(i.hitThisPass,false,`${type} can be cleanly avoided from close range using its warning cue`);
+    tick(s);assert.equal(s.encounter.cue,'listen');
+  }
 });
 
 test('entire five-chapter route completes using actual inputs and mandatory bridge',()=>{

@@ -230,10 +230,54 @@ export function createRenderer(canvas, assets={}) {
   }
   function drawBridge(it,pal) {
     if(it.state!=='calm'||!it.bridge)return false;
-    const b=it.bridge,t=clamp(it.bridgeProgress??1,0,1),length=b.w*(.20+.8*(1-Math.pow(1-t,3))),n=Math.max(8,Math.ceil(length/31));
-    ctx.save();ctx.translate(b.x,b.y);const body=ctx.createLinearGradient(0,0,0,b.h+12);body.addColorStop(0,'#bac79c');body.addColorStop(.25,'#91ab89');body.addColorStop(.9,'#486e5d');body.addColorStop(1,pal.dark);
-    for(let j=0;j<n;j++){let xx=j/(n-1)*length,rr=23,yy=25+Math.sin(j*.6+time*1.3)*1.0;ellipse(ctx,xx,yy,rr,25,body);ctx.strokeStyle='#d2d5a27a';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(xx,yy,rr-3,21,0,Math.PI*1.07,Math.PI*1.90);ctx.stroke();line(ctx,[xx-4,yy+18,xx-7,yy+30,xx+1,yy+34],pal.ink,2);ellipse(ctx,xx+7,yy+6,2.5,3.5,pal.gold);}
-    const hx=length+7,hy=20;ellipse(ctx,hx,hy,26,29,'#bcc69b');line(ctx,[hx+4,hy-19,hx+9,hy-48,hx+24,hy-54],pal.ink,2);line(ctx,[hx-4,hy-20,hx-1,hy-41,hx+8,hy-48],pal.ink,1.5);ctx.strokeStyle=pal.dark;ctx.lineWidth=2;ctx.beginPath();ctx.arc(hx+13,hy-4,4,Math.PI,TAU);ctx.stroke();line(ctx,[hx+9,hy+11,hx+18,hy+13,hx+23,hy+9],pal.ink,1.5);ctx.restore();return true;
+    const b=it.bridge,t=clamp(it.bridgeProgress??1,0,1),length=b.w,n=Math.max(6,Math.ceil(length/82)),step=length/n;
+    const frame=alphaBounds(assets.insects,3),unfurl=.82+.18*(1-Math.pow(1-t,3));
+    ctx.save();ctx.translate(b.x,b.y);
+    // The complete collision span is visible immediately. Only the belly unfurls;
+    // every carapace keeps its load-bearing edge at local y=0, without bobbing.
+    const belly=ctx.createLinearGradient(0,0,0,100);belly.addColorStop(0,'#b6bea0');belly.addColorStop(.42,'#809886');belly.addColorStop(1,'#3b6257');
+    const bellyShape=()=>{ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(length,0);ctx.bezierCurveTo(length+8,49,length-9,77,length-24,82*unfurl);ctx.bezierCurveTo(length*.70,94*unfurl,length*.27,92*unfurl,13,79*unfurl);ctx.quadraticCurveTo(-8,36,0,0);ctx.closePath();};
+    ctx.fillStyle=belly;bellyShape();ctx.fill();
+    if(frame){ctx.save();bellyShape();ctx.clip();ctx.globalAlpha=.84;for(let j=0;j<n;j++)ctx.drawImage(frame.img,frame.sx+frame.w*.44,frame.sy+frame.h*.55,frame.w*.155,frame.h*.36,j*step-1,0,step+2,95*unfurl);ctx.restore();}
+    // Soft prolegs have a short thigh, a bending joint and a planted rounded toe.
+    // Their tiny motion never changes the fixed back or the collision geometry.
+    for(let j=0;j<n;j++){
+      const x=(j+.58)*step,sway=reduced?0:Math.sin(time*1.7-j*.65)*2.1,hip=66*unfurl,knee=91*unfurl,toe=102*unfurl;
+      line(ctx,[x-7,hip,x-10+sway,knee,x-3+sway,toe-2],'#3e6558',4.3);
+      ctx.fillStyle='#ae9159';ctx.beginPath();ctx.moveTo(x-5,hip);ctx.bezierCurveTo(x-9,knee-5,x-6+sway,toe-1,x+1+sway,toe+1);ctx.quadraticCurveTo(x+11+sway,toe+3,x+10+sway,toe-5);ctx.lineTo(x+6,knee-3);ctx.lineTo(x+7,hip);ctx.closePath();ctx.fill();
+      line(ctx,[x-1+sway,toe-1,x+7+sway,toe],'#d2b87d',1.3);
+    }
+    for(let j=0;j<n;j++){
+      const x=j*step-5,w=step+11,h=(87+(j%3)*3+(reduced?0:Math.sin(time*1.15-j*.4)*.7))*unfurl;
+      const shield=()=>{ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+w,0);ctx.bezierCurveTo(x+w+3,h*.25,x+w*.90,h*.69,x+w*.58,h);ctx.bezierCurveTo(x+w*.27,h*.95,x-3,h*.50,x,0);ctx.closePath();};
+      const pigment=ctx.createLinearGradient(x,0,x+w,h);pigment.addColorStop(0,'#a9b59d');pigment.addColorStop(.55,'#859e8c');pigment.addColorStop(1,'#5b8071');ctx.fillStyle=pigment;shield();ctx.fill();
+      if(frame){
+        // Three interior leaf-armour samples from the painted sleeper itself.
+        // Crops exclude its legs, face and transparent outer edge; no bark texture.
+        const sample=[.29,.45,.15][j%3],sx=frame.sx+frame.w*sample,sy=frame.sy+frame.h*.19,sw=frame.w*.205,sh=frame.h*.64;
+        ctx.save();shield();ctx.clip();ctx.drawImage(frame.img,sx,sy,sw,sh,x-2,-4,w+4,h+9);ctx.restore();
+      }else{
+        // Loading fallback: one broad veined leaf per anatomical segment.
+        ctx.save();shield();ctx.clip();leaf(ctx,x+w*.56,h+4,h*1.17,w*.40,-.10,'#9aaf96');ctx.restore();
+      }
+      // Thin ink in the overlap and a dry highlight retain a painted leaf edge.
+      ctx.strokeStyle='#344f493d';ctx.lineWidth=1.1;ctx.beginPath();ctx.moveTo(x+1,3);ctx.bezierCurveTo(x-1,h*.35,x+w*.23,h*.78,x+w*.58,h-2);ctx.stroke();
+      ctx.strokeStyle='#d7cda054';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(x+3,5);ctx.bezierCurveTo(x+1,h*.35,x+w*.25,h*.77,x+w*.58,h-3);ctx.stroke();
+    }
+    // The original painted collar, face and feelers stay anatomically legible.
+    if(frame){
+      ctx.save();ctx.translate(length-34,36);ctx.rotate(reduced?0:Math.sin(time*1.3)*.012);
+      ctx.beginPath();ctx.ellipse(44,4,64,51,0,0,TAU);ctx.rect(44,-92,65,69);ctx.clip();
+      ctx.drawImage(frame.img,frame.sx+frame.w*.755,frame.sy,frame.w*.245,frame.h,-6,-89,111,147);ctx.restore();
+    }else{
+      ellipse(ctx,length+15,39,30,41,'#b7bd98');ellipse(ctx,length+29,29,4.2,5.3,pal.dark);ellipse(ctx,length+30,27,1.2,1.5,pal.gold);line(ctx,[length+23,53,length+32,56,length+39,52],pal.ink,1.4);
+    }
+    // A slight living feeler gesture is independent of the stationary back.
+    const feel=reduced?0:Math.sin(time*1.5)*2;
+    for(const side of [0,1]){ctx.strokeStyle='#6d7959';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(length+34-side*14,-9);ctx.bezierCurveTo(length+43-side*11,-24,length+48-side*11,-39+feel,length+56-side*10,-43+feel);ctx.stroke();}
+    // Continuous, exact support line. Restrict it to the collider, not the head.
+    line(ctx,[0,.45,length,.45],'#d0c9a4',1.15);
+    ctx.restore();return true;
   }
   function drawExit(exit,pal,finished) {
     if(!exit)return;let x=exit.x,y=exit.y;ctx.save();ctx.translate(x,y);glow(10,-70,120,pal.gold,.12);ctx.strokeStyle=pal.ink;ctx.lineWidth=15;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-45,6);ctx.bezierCurveTo(-45,-42,-66,-115,-7,-139);ctx.bezierCurveTo(31,-151,55,-80,47,3);ctx.stroke();

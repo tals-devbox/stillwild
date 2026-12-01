@@ -6,3 +6,5 @@
 /* Pigment texture is baked once into the painted plates and Canvas finish.
    A second full-screen live SVG turbulence/blend layer stalls this Windows compositor. */
 .screen-grain{display:none}.breather-card,.icon-button,.message,.encounter-hint{backdrop-filter:none}
+.ending-screen{overflow-y:auto;align-items:flex-start;padding:24px 0}.ending-content{margin:auto}
+.save-warning{position:absolute;z-index:25;bottom:12px;left:50%;transform:translateX(-50%);width:min(540px,90vw);padding:10px 15px;background:#493c30;color:#fff1cf;border:1px solid #cda775;border-radius:5px;font:12px/1.5 Arial,sans-serif;text-align:center;pointer-events:none}

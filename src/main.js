@@ -4,24 +4,27 @@ import {createRenderer} from './renderer.js';
 import {createAudio} from './audio.js';
 
 const $=id=>document.getElementById(id);
+const setText=(id,value)=>{const text=String(value);if($(id).textContent!==text)$(id).textContent=text;};
 const SAVE='stillwild.journey.v1',SETTINGS='stillwild.settings.v1';
 const read=(key,fallback=null)=>{try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}};
 const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}};
 let settings={muted:false,volume:.45,controls:false,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,...read(SETTINGS,{})};
 let saved=read(SAVE),state=createGame(),mode='title',returnMode='playing',audio=createAudio(),lastFrame=performance.now(),accumulator=0,lastSave=0,chapterTimer=0,lastChapter=-1,hasStarted=false,endingDismissed=false,lastAnnounced='';
 const assets={};
-for(const [name,file] of Object.entries({canopy:'canopy',marsh:'marsh',chasm:'chasm',crown:'crown',flora:'flora',insects:'insect-atlas',ledge:'ledge'})){
- const image=new Image();image.onload=()=>{assets[name]=image;};image.src=`./assets/${file}.png`;
+for(const [name,file] of Object.entries({canopy:'canopy.jpg',marsh:'marsh.jpg',chasm:'chasm.jpg',crown:'crown.jpg',flora:'flora.png',insects:'insect-atlas-clean.png',ledge:'ledge.png'})){
+ const image=new Image();image.decoding='async';image.fetchPriority=name==='canopy'?'high':'auto';image.onload=()=>{assets[name]=image;};image.src=`./assets/${file}`;
 }
 const renderer=createRenderer($('world'),assets);
 addEventListener('resize',()=>renderer.resize());
 const held=new Set(),pressed=new Set(),touch=new Set();
 const show=(id,on)=>$(id).classList.toggle('hidden',!on);
-const safeAudio=(method,...args)=>{try{return audio[method]?.(...args);}catch(error){console.warn('Audio:',error.message);}};
+const safeAudio=(method,...args)=>{try{const result=audio[method]?.(...args);return result?.catch?result.catch(error=>console.warn('Audio:',error.message)):result;}catch(error){console.warn('Audio:',error.message);}};
 const saveSettings=()=>write(SETTINGS,settings);
 function updateSettings(){
  safeAudio('setMuted',settings.muted);safeAudio('setVolume',settings.volume);
  $('title-sound').textContent=settings.muted?'♪ Sound off':'♪ Sound on';
+ $('title-sound').setAttribute('aria-pressed',String(!settings.muted));
+ if($('ending-sound'))$('ending-sound').textContent=settings.muted?'Enable sound':'Mute sound';
  $('sound-toggle').textContent=settings.muted?'♩':'♪';$('sound-toggle').setAttribute('aria-label',settings.muted?'Enable sound':'Mute sound');
  $('volume').value=Math.round(settings.volume*100);$('keep-controls').checked=settings.controls;$('reduce-motion').checked=settings.reducedMotion;
  document.body.classList.toggle('reduced-motion',settings.reducedMotion);state.reducedMotion=settings.reducedMotion;
@@ -36,6 +39,7 @@ function refreshTitle(){
 function clearInput(){held.clear();pressed.clear();touch.clear();document.querySelectorAll('[data-input]').forEach(el=>el.classList.remove('active'));}
 function setMode(next){
  mode=next;clearInput();accumulator=0;
+ $('hud').inert=next!=='playing';
  show('title-screen',next==='title');show('pause-screen',next==='paused');show('journal-screen',next==='journal');show('ending-screen',next==='ending');
  for(const id of ['hud','objective'])show(id,next==='playing'||next==='paused'||next==='journal');
  show('message',next==='playing'&&state.messageTime>0&&!!state.message);show('encounter-hint',false);
@@ -44,17 +48,22 @@ function setMode(next){
  if(next==='playing'){safeAudio('resume');$('world').focus({preventScroll:true});}else if(next!=='ending')safeAudio('suspend');
  if(next==='paused')$('resume').focus({preventScroll:true});
  if(next==='journal')$('close-journal').focus({preventScroll:true});
+ if(next==='ending')$('ending-explore').focus({preventScroll:true});
+ if(next==='title')(saved?$('continue'):$('begin')).focus({preventScroll:true});
  updateSettings();
 }
 async function startJourney(useSave){
  state=createGame(useSave?read(SAVE):null);state.reducedMotion=settings.reducedMotion;
  lastChapter=-1;chapterTimer=0;endingDismissed=false;hasStarted=true;lastSave=state.time;
- try{await safeAudio('unlock');}catch{}
- updateSettings();safeAudio('setScene',state.levelIndex);setMode('playing');
+ safeAudio('setScene',state.levelIndex);
+ const unlock=safeAudio('unlock');
+ updateSettings();setMode('playing');
+ // Device initialization must not trap a player on the title screen.
+ Promise.resolve(unlock).then(()=>safeAudio(mode==='playing'||mode==='ending'?'resume':'suspend'));
  saveJourney();
 }
-function saveJourney(){if(!hasStarted)return;const ok=write(SAVE,serializeGame(state));if(!ok)state.saveUnavailable=true;lastSave=state.time;}
-function toTitle(){saveJourney();safeAudio('suspend');setMode('title');refreshTitle();}
+function saveJourney(){if(!hasStarted)return true;const ok=write(SAVE,serializeGame(state));state.saveUnavailable=!ok;show('save-warning',!ok);lastSave=state.time;return ok;}
+function toTitle(){if(!saveJourney())return;safeAudio('suspend');refreshTitle();setMode('title');}
 function toggleMute(){settings.muted=!settings.muted;saveSettings();updateSettings();}
 function pause(){if(mode==='playing'){saveJourney();setMode('paused');}else if(mode==='paused')setMode('playing');}
 function journal(){
@@ -76,11 +85,11 @@ function specimenNote(kind){return ({fern:'A young frond stores clean moisture b
 function formatTime(t){const m=Math.floor(t/60);return `${m}:${String(Math.floor(t%60)).padStart(2,'0')}`;}
 function updateHUD(){
  const p=state.player,energy=Math.max(0,Math.min(100,p.energy));
- $('energy-label').textContent=Math.ceil(energy);$('energy-fill').style.width=`${energy}%`;
+ setText('energy-label',Math.ceil(energy));const energyWidth=`${Math.round(energy*10)/10}%`;if($('energy-fill').style.width!==energyWidth)$('energy-fill').style.width=energyWidth;
  document.querySelector('.breather-card').classList.toggle('low',energy<25);
  const got=state.samples.filter(s=>s.collected).length,required=state.level.requiredSamples??state.samples.length;
- $('sample-count').textContent=`${got} / ${required}`;
- const objective=getObjective(state);$('objective-text').textContent=typeof objective==='string'?objective:(objective?.text||'Follow the trail.');
+ setText('sample-count',`${got} / ${required}`);
+ const objective=getObjective(state);setText('objective-text',typeof objective==='string'?objective:(objective?.text||'Follow the trail.'));
  if(state.levelIndex!==lastChapter){
   lastChapter=state.levelIndex;safeAudio('setScene',lastChapter);
   $('chapter-number').textContent=`FIELD NOTE ${String(lastChapter+1).padStart(2,'0')}`;$('chapter-name').textContent=state.level.name;
@@ -99,25 +108,29 @@ function updateEncounterHint(){
  const nearby=state.insects.filter(i=>i.state!=='calm').map(i=>({i,d:Math.hypot((i.x+i.w/2)-(p.x+p.w/2),(i.y+i.h/2)-(p.y+p.h/2))})).sort((a,b)=>a.d-b.d)[0];
  if(mode!=='playing'||!nearby||nearby.d>460){show('encounter-hint',false);return false;}
  const {i,d}=nearby;let label='GIVE IT ROOM',text='Approach gently. Watch its feelers before you play.';
- if(i.state==='warning'){label='GET READY';text='It is bracing to charge. Release the charm; jump as it lunges.';}
- else if(i.state==='attack'){label='JUMP CLEAR';text='Space to jump over it. Wait for its feelers to soften.';}
+ if(i.state==='warning'){label='MAKE ROOM';text='Watch its feelers. Prepare to jump before it lunges.';}
+ else if(i.state==='attack'){label='STAY CLEAR';text='Let it pass. Answer when its feelers soften.';}
  else if(i.state==='recover'){
   if(i.charmable===false||i.hitThisPass){label='LET IT SETTLE';text='That charge startled you both. Dodge the next one, then play.';}
   else if(i.inCharmRange===false||d>PHYSICS.charmRange){label='IT IS LISTENING';text='Step closer, then hold E or X to answer its call.';}
   else{label='HOLD E · SOOTHE';text=p.charming?'Keep your song steady. Trust lasts between calls.':'Its feelers are soft. Hold E or X now.';}
  }
- $('encounter-label').textContent=label;$('encounter-text').textContent=text;
+ const context=state.encounter?.id===i.id?state.encounter:null;
+ if(context){label=({brace:'MAKE ROOM',jump:'JUMP NOW',avoid:'STAY CLEAR',settle:'LET IT SETTLE',approach:'MOVE CLOSER',listen:'HOLD E · SOOTHE',listening:'KEEP YOUR SONG STEADY'})[context.cue]||label;text=context.text||text;}
+ setText('encounter-label',label);setText('encounter-text',text);
  const trust=Math.round(Math.max(0,Math.min(1,i.calm||0))*100);
- $('encounter-progress').textContent=trust?`${trust}% trust`:'';$('trust-fill').style.width=`${trust}%`;
+ setText('encounter-progress',trust?`${trust}% trust`:'');$('trust-fill').style.width=`${trust}%`;
  $('encounter-hint').dataset.phase=i.state;show('encounter-hint',true);return true;
 }
 function finish(){
+ state.player.charming=false;state.player.vx=0;
  saveJourney();$('ending-stats').innerHTML=`<div><strong>${state.stats.samples}</strong><span>LIVING SAMPLES</span></div><div><strong>${state.stats.calmed}</strong><span>INSECTS CALMED</span></div><div><strong>${formatTime(state.stats.playTime)}</strong><span>ON THE TRAIL</span></div>`;
  setMode('ending');safeAudio('resume');safeAudio('event',{type:'ending',x:state.player.x,y:state.player.y});
 }
 const movementKeys=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyA','KeyD','KeyW','KeyS','KeyE','KeyX','KeyJ','Tab','Escape','KeyM','KeyH','KeyF']);
 addEventListener('keydown',e=>{
- if(e.target instanceof HTMLInputElement)return;
+ const textEntry=(e.target instanceof HTMLInputElement&&!['range','checkbox','radio','button','submit'].includes(e.target.type))||e.target instanceof HTMLTextAreaElement||e.target.isContentEditable;
+ if(textEntry&&e.code!=='Escape')return;
  if($('new-confirm').open){if(e.code==='Escape'){$('new-confirm').close();e.preventDefault();}return;}
  if(e.code==='Escape'&&!e.repeat){e.preventDefault();if(mode==='journal')setMode(returnMode);else pause();return;}
  if(mode==='playing'){
@@ -132,7 +145,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{held.delete(e.code);if(mode==='playing'&&movementKeys.has(e.code))e.preventDefault();});
 addEventListener('blur',()=>{clearInput();if(mode==='playing')pause();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){saveJourney();if(mode==='playing')pause();safeAudio('suspend');}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){saveJourney();if(mode==='playing')pause();safeAudio('suspend');}else if(mode==='ending')safeAudio('resume');});
 addEventListener('pagehide',saveJourney);
 function getInput(){
  const gamepad=[...(navigator.getGamepads?.()||[])].find(Boolean),axis=gamepad?.axes[0]||0;
@@ -159,6 +172,7 @@ $('keep-controls').onchange=e=>{settings.controls=e.target.checked;saveSettings(
 async function toggleFullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await $('game-shell').requestFullscreen();}catch{}$('fullscreen').textContent=document.fullscreenElement?'Leave fullscreen':'Enter fullscreen';}
 $('fullscreen').onclick=toggleFullscreen;
 $('ending-explore').onclick=()=>{endingDismissed=true;setMode('playing');};$('ending-title').onclick=toTitle;
+if($('ending-sound'))$('ending-sound').onclick=toggleMute;
 $('world').tabIndex=0;
 let hudInterval=0;
 function frame(now){
@@ -183,6 +197,6 @@ function frame(now){
  }catch(error){console.error(error);show('load-error',true);safeAudio('suspend');}
  requestAnimationFrame(frame);
 }
-refreshTitle();updateSettings();requestAnimationFrame(frame);
+refreshTitle();updateSettings();(saved?$('continue'):$('begin')).focus({preventScroll:true});requestAnimationFrame(frame);
 // Read-only observation surface for input-driven QA. It has no position/progression setters.
 window.__stillwild={snapshot:()=>JSON.parse(JSON.stringify({mode,levelIndex:state.levelIndex,level:state.level,player:state.player,platforms:state.platforms,samples:state.samples,insects:state.insects,stats:state.stats,finished:state.finished,checkpoint:state.checkpoint,objective:getObjective(state),saveUnavailable:!!state.saveUnavailable})),version:'1.0.0'};

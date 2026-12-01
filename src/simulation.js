@@ -18,7 +18,7 @@ function enterLevel(s,index,record=null) {
     const has=(key,id)=>Array.isArray(record[key])&&record[key].includes(id);
     for(const sample of s.samples) sample.collected=has('samples',sample.id);
     for(const insect of s.insects) {
-      if(has('calmed',insect.id)) {insect.state='calm';insect.calm=1;insect.phase=10;}
+      if(has('calmed',insect.id)) {insect.state='calm';insect.calm=1;insect.phase=10;if(insect.type==='caterpillar')insect.bridgeProgress=1;}
       else insect.calm=clamp(nonnegative(record.insectProgress?.[insect.id]),0,.999);
     }
     for(const pickup of s.energyPickups) pickup.collected=has('pickups',pickup.id);
@@ -79,10 +79,18 @@ function updateInsect(s,i,dt) {
     i.telegraph=0;
     if(i.type==='caterpillar') {i.bridgeProgress=approach(i.bridgeProgress||0,1,dt*0.65);return;}
     if(i.follow) {
-      const target=p.x-p.facing*(88+Number(i.id.slice(-1))*22);
-      if(Math.abs(target-i.x)>22&&Math.abs(p.x-i.x)<1000) i.x=approach(i.x,target,dt*150);
+      const slot=Number(i.id.slice(-1))||0;
+      const target=p.x-p.facing*(100+(slot%3)*16);
+      const error=target-i.x;
+      // Match a walking friend's velocity; positional feedback closes larger
+      // gaps continuously, including companions left off screen. No catch-up
+      // teleport, collision body or maximum tracking distance is involved.
+      const wantedVx=clamp(p.vx+error*3,-700,700);
+      i.followVx=approach(i.followVx||0,wantedVx,dt*1900);
+      i.x+=i.followVx*dt;
       // Friends are deliberately ethereal while following: never block jumps.
-      i.y=approach(i.y,p.y+(i.type==='beetle'?p.h-i.h:5),dt*170);
+      const targetY=p.y+(i.type==='beetle'?p.h-i.h:5);
+      i.y=approach(i.y,targetY,dt*clamp(120+Math.abs(targetY-i.y)*4,120,850));
     } else if(i.type!=='beetle') i.y=i.homeY+Math.sin(s.time*1.8+i.homeX)*10;
     return;
   }
@@ -128,18 +136,20 @@ function encounterContext(s) {
   const nearby=s.insects.filter(i=>i.state!=='calm'&&distance(s.player,i)<330).sort((a,b)=>distance(s.player,a)-distance(s.player,b))[0];
   if(!nearby){s.encounter=null;s.encounterKey=null;return;}
   const i=nearby;
-  let text,key=i.state;
+  let text,key=i.state,cue='brace';
   if(i.state==='warning') {
     const imminent=i.phase>(i.warningDuration||1.1)-.35;
-    key+=imminent?'-jump':'-wait';
-    text=imminent?'Jump now — over the rush!':'It is bracing. Watch the amber ring fill; get ready to jump.';
-  } else if(i.state==='attack')text='Over the rush! Let it pass, then step close and hold E.';
-  else if(i.state==='recover'&&i.hitThisPass){key+='-blocked';text='That rush touched you. Step aside or jump over the next; then it will listen.';}
-  else if(i.state==='recover'&&!i.inCharmRange){key+='-far';text='It is resting. Move closer, then hold E to hum.';}
-  else if(i.state==='recover'&&i.listening){key+='-listening';text=`It is listening. Keep holding E — ${Math.round(i.calm*100)}% befriended.`;}
-  else if(i.state==='recover'){key+='-ready';text='Now it is listening: hold E nearby to hum.';}
+    const close=distance(s.player,i)<130;
+    cue=imminent?'jump':'brace';
+    key+=imminent?'-jump':close?'-close':'-wait';
+    text=imminent?'Jump now — over the rush!':close?'Step back. Give it room; jump before the amber ring fills.':'It is bracing. Watch the amber ring fill; get ready to jump.';
+  } else if(i.state==='attack'){cue='avoid';text='Stay clear; answer after it passes.';}
+  else if(i.state==='recover'&&i.hitThisPass){cue='settle';key+='-blocked';text='That rush touched you. Step aside or jump over the next; then it will listen.';}
+  else if(i.state==='recover'&&!i.inCharmRange){cue='approach';key+='-far';text='It is resting. Move closer, then hold E to hum.';}
+  else if(i.state==='recover'&&i.listening){cue='listening';key+='-listening';text=`It is listening. Keep holding E — ${Math.round(i.calm*100)}% befriended.`;}
+  else if(i.state==='recover'){cue='listen';key+='-ready';text='Now it is listening: hold E nearby to hum.';}
   else text='Give it a little room. Jump over its rush, then hum while it rests.';
-  s.encounter={id:i.id,state:i.state,firstGuardian:!!i.firstGuardian,text,charmable:i.charmable,inCharmRange:i.inCharmRange,listening:i.listening,hitThisPass:!!i.hitThisPass,calm:i.calm};
+  s.encounter={id:i.id,state:i.state,cue,firstGuardian:!!i.firstGuardian,text,charmable:i.charmable,inCharmRange:i.inCharmRange,listening:i.listening,hitThisPass:!!i.hitThisPass,calm:i.calm};
   const nextKey=i.id+':'+key;
   if(s.encounterKey!==nextKey||s.messageTime<.4||i.listening){message(s,text,2);s.encounterKey=nextKey;}
 }
@@ -218,7 +228,7 @@ export function updateGame(s,input={},dt=1/120) {
     const guard=s.insects.find(i=>i.id===a.guardId);
     if(!guard||guard.state==='calm') {
       a.collected=true;s.stats.samples++;p.energy=Math.min(100,p.energy+12);
-      event(s,'sample',a.x,a.y,a.name,a.kind);message(s,`${a.name} gathered. ${s.samples.filter(x=>x.collected).length}/4 cultures found.`,4);
+      event(s,'sample',a.x,a.y,a.name,a.kind);message(s,`${a.name} gathered. ${s.samples.filter(x=>x.collected).length}/${s.samples.length} cultures found.`,4);
     } else if((a.hintTime||0)<s.time) {a.hintTime=s.time+5;if(!s.encounter)message(s,'The insect guards this culture. Dodge, then hum during its rest.',4);}
   }
   const ex=s.level.exit;

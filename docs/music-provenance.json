@@ -1,0 +1,32 @@
+{
+  "generator": "Higgsfield / ElevenLabs Music v2",
+  "date": "2026-12-01",
+  "original": true,
+  "tracks": [
+    {
+      "file": "stillwild-field-score.mp3",
+      "duration": 180,
+      "generation": "007c820b-4196-42b8-80e4-d8874c60a156",
+      "prompt": "Compose an original instrumental chamber-orchestral game score for a beautiful hand-painted ecological jungle adventure. 180 seconds, calm wonder and tenderness with moments of mysterious breath. Organic solo alto flute and breathy wooden flute, soft bowed cello/viola ensemble, delicate harp arpeggios, sparse celesta and warm felt piano, very subtle resonant wood percussion, deep airy forest ambience. A clear memorable simple ascending five-note theme which returns gently with elegant variations; flowing legato acoustic performances, human phrasing, rich voice-leading and spacious natural reverberation. D minor pentatonic / D Dorian colours, around 72 BPM, with restrained warm string swells and an intimate hopeful final resolution. Intro ten seconds of air and distant flute, then a luminous motif, a darker middle passage and an expansive reassuring reprise. Support patient exploration, nonviolent insect friendship and a colossal living caterpillar bridge. Sophisticated, cinematic, moving and handmade; not an action trailer, not chip-tune or generic synth beeps, no drums/backbeat, no sudden loud stingers, no lyrics/vocals, no recognisable borrowed melodies or existing composers' themes. End with a soft sustained tail suitable for a gentle crossfade loop."
+    },
+    {
+      "file": "stillwild-marsh-score.mp3",
+      "duration": 120,
+      "generation": "454fecf7-c798-4dbe-82a8-98b34533293c",
+      "prompt": "Original instrumental score for Stillwild, a lovingly hand-painted 2D ecological jungle adventure about avoiding attacks and calming frightened insects. No borrowed themes or existing artists' melodies. Intimate acoustic chamber ensemble: expressive wooden flute/alto flute, warm viola/cello, delicate harp and felt piano, occasional celesta, spacious natural room reverberation, subtle airy natural texture. Human legato phrasing, graceful intentional voice-leading, no lyrics/vocals, no EDM, no chip-tune, no synth beeps, no heavy drums, no sudden loud stingers. Around72BPM, D minor/D Dorian, recurring gentle ascending five-note motif D–F–G–A–C, with tasteful variation rather than constant repetition. 120 seconds with soft opening and crossfade-friendly sustained ending. GLASSFEN: misty lavender marsh with glowing bell-flowers and silver reeds reflected in still turquoise water. Patient, slightly mysterious, suspended harp droplets and bass-flute answers over soft brushed/bowed cello, occasional fragile high-piano harmonics. Quiet space and breathing matter; beautiful curious natural wonder, not horror. A clear tender melody emerges through the middle then dissolves into mist."
+    },
+    {
+      "file": "stillwild-chasm-score.mp3",
+      "duration": 120,
+      "generation": "482f23de-7d48-4657-bde1-6b21af5f503b",
+      "prompt": "Original instrumental score for Stillwild, a lovingly hand-painted 2D ecological jungle adventure about avoiding attacks and calming frightened insects. No borrowed themes or existing artists' melodies. Intimate acoustic chamber ensemble: expressive wooden flute/alto flute, warm viola/cello, delicate harp and felt piano, occasional celesta, spacious natural room reverberation, subtle airy natural texture. Human legato phrasing, graceful intentional voice-leading, no lyrics/vocals, no EDM, no chip-tune, no synth beeps, no heavy drums, no sudden loud stingers. Around72BPM, D minor/D Dorian, recurring gentle ascending five-note motif D–F–G–A–C, with tasteful variation rather than constant repetition. 120 seconds with soft opening and crossfade-friendly sustained ending. ROOTSPAN: an immense blue misty ravine opens under colossal ivory roots. A frightened giant caterpillar becomes a living bridge after the player's gentle song. Begin with low bowed strings and sparse resonant wood/flute, slowly open into a majestic but restrained string-and-harp vista. Feel enormous scale, tenderness and trust. Broad rising cello countermelody, shimmering upper strings only at the reveal. No combat or cinematic trailer intensity."
+    },
+    {
+      "file": "stillwild-heartbloom-score.mp3",
+      "duration": 120,
+      "generation": "47fa11c8-1d6c-4b14-8c1c-e9814eaa3402",
+      "prompt": "Original instrumental score for Stillwild, a lovingly hand-painted 2D ecological jungle adventure about avoiding attacks and calming frightened insects. No borrowed themes or existing artists' melodies. Intimate acoustic chamber ensemble: expressive wooden flute/alto flute, warm viola/cello, delicate harp and felt piano, occasional celesta, spacious natural room reverberation, subtle airy natural texture. Human legato phrasing, graceful intentional voice-leading, no lyrics/vocals, no EDM, no chip-tune, no synth beeps, no heavy drums, no sudden loud stingers. Around72BPM, D minor/D Dorian, recurring gentle ascending five-note motif D–F–G–A–C, with tasteful variation rather than constant repetition. 120 seconds with soft opening and crossfade-friendly sustained ending. HEARTBLOOM: peach-gold dawn inside an ancient flowering root cathedral. The collected living cultures restore an old natural filter; companions settle in its glow. Warm expansive string harmony, clear lyrical flute returning the five-note theme, harp and celesta like clean droplets. Hopeful gentle emotional resolution and gratitude, sophisticated and bittersweet, never saccharine. More D Dorian light and open fifths, final softly luminous sustained chord."
+    }
+  ],
+  "notes": "No reference audio, borrowed melodies or artist imitation requested. Original composed WebAudio score remains fallback; responsive cues and ambience are separately synthesized. Signal verification is distinct from subjective listening."
+}

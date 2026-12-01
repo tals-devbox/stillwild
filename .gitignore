@@ -5,3 +5,5 @@ test-results/
 .tools/
 *.log
 artifacts/
+docs/WORK-STATE.md
+docs/gemini-review-brief.txt
