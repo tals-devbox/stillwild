@@ -1,6 +1,26 @@
 // Stillwild painted puppet. Kinematics are independent of Canvas and gameplay.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
+export function guardianCue(encounter){
+  if(!encounter?.id)return null;
+  const text=encounter.cue==='jump'?'JUMP':['listen','listening'].includes(encounter.cue)?'HOLD E':null;
+  return text?{id:encounter.id,text}:null;
+}
+
+export function summitPreview(state,reduced=false){
+  const p=state.player;
+  if(reduced||state.reducedMotion||!p?.grounded||Math.abs(p.vx||0)<20)return 0;
+  const summit=state.platforms?.find(platform=>platform.id===p.groundId);
+  if(!summit||summit.kind!=='branch'||summit.active===false)return 0;
+  const sample=state.samples?.find(s=>s.collected&&s.route?.at(-1)?.platformId===summit.id);
+  if(!sample)return 0;
+  const dir=p.vx>0?1:-1,edge=dir>0?summit.x+summit.w:summit.x;
+  const landing=state.platforms.find(platform=>platform.active!==false&&platform.optional&&platform.y>summit.y&&platform.y-summit.y<=240&&(dir>0?platform.x>=edge&&platform.x-edge<500:platform.x+platform.w<=edge&&edge-platform.x-platform.w<500));
+  if(!landing)return 0;
+  const distance=(edge-(p.x+p.w/2))*dir,t=clamp((240-distance)/200,0,1);
+  return 110*t*t*(3-2*t);
+}
+
 export function advanceRestoration(current,finished,dt,firstFrame=false){
   if(!finished)return 0;
   return firstFrame?1:clamp(current+Math.max(0,dt)/1.6,0,1);

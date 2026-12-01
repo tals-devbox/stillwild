@@ -11,3 +11,7 @@
 .journal-card .eyebrow,.journal-location,.journal-bottom{color:#405b4b}.journal-entry.unfound{opacity:.78}
 .encounter-sequence{display:flex;gap:9px;align-items:center;margin-top:10px;font:11px/1.4 Arial,sans-serif;color:#c4cdbd}.encounter-sequence [data-stage]{padding:3px 6px;border:1px solid transparent;border-radius:3px}.encounter-sequence .current{color:#fff0bd;background:#99ae8733;border-color:#c9d6a55e}.encounter-range{display:block;margin:0 0 10px;font:11px/1.5 Arial,sans-serif;color:#c9d4c0}.encounter-range.ready{color:#e2edbf}
 .encounter-hint{left:auto;right:28px;top:116px;bottom:auto;transform:none;width:380px}@media(max-width:900px){.encounter-hint{right:18px;top:110px;width:300px}}@media(max-width:550px){.encounter-hint{right:16px;top:155px;width:calc(100vw - 32px)}}
+
+.journal-divider{margin:25px 0 13px;padding-top:20px;border-top:1px solid #54765a55;font:11px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#405b4b}.journal-origin{margin:22px 0 8px;font:italic 16px Georgia,serif;color:#405b4b}
+
+#journal-pages:focus-visible{outline:1px solid #71846c;outline-offset:-2px}

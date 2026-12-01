@@ -76,15 +76,33 @@ function journal(){
  returnMode=mode;renderJournal();setMode('journal');
 }
 const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Current specimens first; earlier pages reflect only recorded discoveries.
+function specimenEntry(sample,levelId,collected=sample.collected){
+ const title=collected?sample.name:'Unrecorded specimen';
+ const description=collected?(sample.description||sample.note||getFieldNote(levelId,sample)||specimenNote(sample.kind)):(sample.hint||'Follow the golden field markers. Living samples shimmer above the trail.');
+ return `<article class="journal-entry ${collected?'':'unfound'}"><span class="specimen" aria-hidden="true">${collected?'❧':'◇'}</span><div><h3>${escapeHTML(title)}</h3><p>${escapeHTML(description)}</p></div></article>`;
+}
 function renderJournal(){
  $('journal-location').textContent=`${state.levelIndex+1} / ${LEVELS.length} · ${state.level.name}`;
- const entries=state.samples.map(s=>`<article class="journal-entry ${s.collected?'':'unfound'}"><span class="specimen" aria-hidden="true">${s.collected?'❧':'◇'}</span><div><h3>${escapeHTML(s.collected?s.name:'Unrecorded specimen')}</h3><p>${escapeHTML(s.collected?(s.description||s.note||getFieldNote(state.level.id,s)||specimenNote(s.kind)):s.hint||'Follow the golden field markers. Living samples shimmer above the trail.')}</p></div></article>`);
- const calm=state.insects.filter(i=>i.state==='calm');
- if(calm.length)entries.push(`<article class="journal-entry"><span class="specimen">ஐ</span><div><h3>${calm.length} quiet companions</h3><p>A lowered body and pale green eyes mean trust. Some follow your song. The great glassroot sleeper lays its body across the ravine.</p></div></article>`);
- entries.push('<article class="journal-entry"><span class="specimen">◉</span><div><h3>Working in the spores</h3><p>Rest at the breathing flowers to refill. Amber pods carry spare energy. When an insect flares, step or jump aside. Hold E or X while it rests to answer its call. A fall returns you to your last rest; your field notes and friendships remain.</p></div></article>');
+ const entries=state.samples.map(sample=>specimenEntry(sample,state.level.id));
+ const calm=state.insects.filter(insect=>insect.state==='calm');
+ if(calm.length)entries.push(`<article class="journal-entry"><span class="specimen">ஐ</span><div><h3>${calm.length} friends in this region</h3><p>A lowered body and pale green eyes mean trust. Some follow your song. The great glassroot sleeper lays its body across the ravine.</p></div></article>`);
+ const earlier=LEVELS.slice(0,state.levelIndex).map(level=>{
+  const recorded=state.history[level.id]?.samples;
+  return {level,samples:Array.isArray(recorded)?level.samples.filter(sample=>recorded.includes(sample.id)):[]};
+ }).filter(group=>group.samples.length);
+ if(earlier.length){
+  entries.push('<p class="journal-divider">Earlier field notes</p>');
+  for(const group of earlier){
+   entries.push(`<p class="journal-origin">${escapeHTML(group.level.name)}</p>`);
+   entries.push(...group.samples.map(sample=>specimenEntry(sample,group.level.id,true)));
+  }
+ }
+ entries.push('<article class="journal-entry"><span class="specimen">◉</span><div><h3>Working in the spores</h3><p>Rest at the breathing flowers to refill. Amber pods carry spare energy. When an insect flares, step or jump aside. Hold E or X while it rests to answer its call. Down or S drops through a branch. A fall returns you to your last rest; your field notes and friendships remain.</p></div></article>');
  $('journal-pages').innerHTML=entries.join('');
  $('journal-stats').textContent=`${state.stats.samples} samples recorded · ${state.stats.calmed} insects calmed · ${formatTime(state.stats.playTime)} on the trail`;
 }
+
 function specimenNote(kind){return ({fern:'A young frond stores clean moisture beneath its curled tip. The older leaves shelter a whole smaller forest.',spore:'The spores are dangerous to us, but carry new growth between the roots. Keep the sample sealed.',flower:'Its pale glow follows the breath of the canopy. Insects gather here after the rain.',crystal:'Glassroot carries water deep beneath the ravine. Its clear fibres bend without breaking.'})[kind]||'A living piece of this place. Sealed gently, with its roots and the smallest creatures left undisturbed.';}
 function formatTime(t){const m=Math.floor(t/60);return `${m}:${String(Math.floor(t%60)).padStart(2,'0')}`;}
 function updateHUD(){

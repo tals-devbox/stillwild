@@ -24,6 +24,12 @@ try{
  });
  const results=[];
  for(let i=0;i<5;i++){results.push(await page.evaluate(i=>window.drawFixture(i),i));await page.screenshot({path:dir+`/biome-${i+1}.png`});}
+ const previewBefore=await page.evaluate(()=>{const f=window.fixture,s=f.createGame(),sample=s.samples[0],summit=s.platforms.find(p=>p.id===sample.route.at(-1).platformId);Object.assign(s.player,{x:summit.x+summit.w-85,y:summit.y-s.player.h,grounded:true,groundId:summit.id,vx:180,vy:0,invulnerable:0});s.time=40;f.state=s;for(let n=0;n<100;n++)f.renderer.render(s,1/60);return f.renderer.camera.y;});
+ await page.screenshot({path:dir+'/descent-before.png'});
+ const previewAfter=await page.evaluate(()=>{const f=window.fixture;f.state.samples[0].collected=true;for(let n=0;n<100;n++)f.renderer.render(f.state,1/60);return f.renderer.camera.y;});assert.ok(previewAfter>previewBefore+35&&previewAfter<=previewBefore+111,'collected exit previews lower leaves without an excessive pan');
+ await page.screenshot({path:dir+'/descent-preview.png'});
+ await page.evaluate(()=>{const f=window.fixture,s=f.createGame(),insect=s.insects[0],summit=s.platforms.find(p=>p.id===insect.perchId);Object.assign(s.player,{x:insect.homeX-110,y:summit.y-s.player.h,grounded:true,groundId:summit.id,vx:0,vy:0,invulnerable:0});insect.state='warning';insect.telegraph=.95;s.encounter={id:insect.id,cue:'jump'};s.time=40;f.state=s;for(let n=0;n<100;n++)f.renderer.render(s,1/60);});
+ await page.screenshot({path:dir+'/guardian-jump.png'});
  for(const [label,x] of [['left',5050],['middle',5650],['right',6230]]){
   const result=await page.evaluate(x=>window.drawFixture(2,x),x);assert.equal(result.feet,1068);results.push({bridge:label,...result});await page.screenshot({path:dir+`/bridge-${label}.png`});
  }
@@ -43,5 +49,5 @@ try{
  await page.screenshot({path:dir+'/heartbloom-dormant.png'});
  await page.evaluate(()=>{const f=window.fixture;f.state.finished=true;for(let n=0;n<110;n++)f.renderer.render(f.state,1/60);});
  await page.screenshot({path:dir+'/heartbloom-restored.png'});assert.deepEqual(errors,[]);
- const receipt={scope:'Renderer fixtures, dormant/restored finale and focused physics crossing of an already-earned bridge; not fresh campaign evidence',base,results,crossing,ending,errors};await fs.writeFile(dir+'/visual-check.json',JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));
+ const receipt={scope:'Renderer fixtures, guardian cue, descent preview, dormant/restored finale and focused physics crossing of an already-earned bridge; not fresh campaign evidence',base,results,descentPreview:{before:previewBefore,after:previewAfter},crossing,ending,errors};await fs.writeFile(dir+'/visual-check.json',JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));
 }finally{await browser.close();}

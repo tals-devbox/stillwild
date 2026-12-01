@@ -1,5 +1,5 @@
 /* Stillwild — original botanical fieldbook painting, Canvas 2D. */
-import {createPaintedHero,getHeroPose,advanceRestoration} from './paint.js';
+import {createPaintedHero,getHeroPose,advanceRestoration,guardianCue,summitPreview} from './paint.js';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -383,6 +383,11 @@ export function createRenderer(canvas, assets={}) {
     drawHeroCharm(p,pal);
   }
   function drawHeroCharm(p,pal){if(!p.charming)return;const x=p.x+p.w/2,y=p.y+p.h,phase=p.charmPhase||time;glow(x,y-40,90,pal.gold,.10);for(let j=0;j<10;j++){let t=(time*.44+j*.1)%1,ang=j*2.4+phase*.2,rad=22+t*90;ctx.globalAlpha=(1-t)*.65;leaf(ctx,x+Math.cos(ang)*rad,y-36+Math.sin(ang)*rad*.64,4+t*4,1.7,ang+time,pal.gold,false);}ctx.globalAlpha=1;}
+  function drawGuardianCue(state){
+    const cue=guardianCue(state.encounter);if(!cue)return;
+    const insect=state.insects?.find(it=>it.id===cue.id);if(!insect)return;
+    ctx.save();ctx.translate(insect.x+insect.w/2,insect.y-(insect.type==='caterpillar'?78:44));ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 11.5px Arial';ctx.lineJoin='round';ctx.lineWidth=3.8;ctx.strokeStyle='#103032';ctx.strokeText(cue.text,0,0);ctx.fillStyle='#f4dfad';ctx.fillText(cue.text,0,0);ctx.restore();
+  }
   function drawAtmosphere(pal,index,foreground=false) {
     const count=foreground?13:30;ctx.save();
     for(let i=0;i<count;i++){const z=foreground?1.1:.25+(i%4)*.13,xx=((i*179.71-camera.x*z+(reduced?0:Math.sin(time*.17+i)*20))%(viewW+140)+viewW+140)%(viewW+140)-70,yy=((i*127.17-camera.y*z-time*(reduced?0:3+i%4))%(viewH+60)+viewH+60)%(viewH+60)-30;ctx.globalAlpha=(foreground?.15:.28)*(.5+Math.sin(time*.6+i)*.3);ellipse(ctx,xx,yy,foreground?2.8:1.1,foreground?1.9:1.5,i%4?pal.light:pal.gold,.5);}
@@ -401,7 +406,7 @@ export function createRenderer(canvas, assets={}) {
     const changed=lastLevel!==index;if(changed){prevPlate=lastLevel>=0?plateFor(lastLevel):null;sceneFade=lastLevel>=0?1:0;lastLevel=index;platformArt.clear();scenery.clear();}
     restoration=advanceRestoration(restoration,!!state.finished,dt,initial||changed);
     const maxLead=Math.min(125,viewW*.10),fall=clamp((p.vy||0)/300,0,1),feetLine=.77-.07*fall,downLead=clamp((p.vy||0)*.30,0,245);
-    let lead=reduced?0:clamp((p.vx||0)*.48,-maxLead,maxLead),targetX=clamp(p.x+p.w*.5-viewW*.38+lead,0,Math.max(0,level.width-viewW)),targetY=clamp(p.y+p.h-viewH*feetLine+downLead,-90,Math.max(-90,level.height-viewH+35));
+    let lead=reduced?0:clamp((p.vx||0)*.48,-maxLead,maxLead),targetX=clamp(p.x+p.w*.5-viewW*.38+lead,0,Math.max(0,level.width-viewW)),targetY=clamp(p.y+p.h-viewH*feetLine+downLead+summitPreview(state,reduced),-90,Math.max(-90,level.height-viewH+35));
     if(initial||changed||Math.abs(camera.x-targetX)>viewW*1.1||Math.abs(camera.y-targetY)>viewH*.9){camera.x=targetX;camera.y=targetY;initial=false;}else{let follow=1-Math.exp(-dt*(reduced?10:3.4));camera.x=mix(camera.x,targetX,follow);camera.y=mix(camera.y,targetY,1-Math.exp(-dt*(3.2+fall*3.2)));}
     ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);ctx.globalAlpha=1;ctx.fillStyle=pal.sky;ctx.fillRect(0,0,viewW,viewH);
     const plate=plateFor(index);if(plate){drawPlate(plate,1);ctx.fillStyle=pal.sky;ctx.globalAlpha=.055;ctx.fillRect(0,0,viewW,viewH);ctx.globalAlpha=1;}else sceneryLayer(index,0,.09);
@@ -426,6 +431,7 @@ export function createRenderer(canvas, assets={}) {
     }
     for(const e of state.energyPickups||[])if(!e.collected&&visible(e)){let yy=e.y+Math.sin(time*2+e.x)*3;glow(e.x,yy,40,pal.light,.15);fungus(ctx,e.x,yy+12,23,28,pal.light,pal.moss,12);}
     for(const it of state.insects||[])if(visible(it)||(it.bridge&&visible(it.bridge)))drawInsect(it,pal);
+    drawGuardianCue(state);
     drawHero(state.finished?{...p,invulnerable:0}:p,pal);
     for(const q of state.particles||[]){let life=q.life??1;ctx.globalAlpha=clamp(life,0,1);ellipse(ctx,q.x,q.y,q.size||2,(q.size||2)*.7,q.color||pal.gold,q.angle||0);}ctx.globalAlpha=1;
     ctx.restore();

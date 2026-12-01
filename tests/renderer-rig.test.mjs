@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {solveTwoBone, facePoint, sourceFootDrop, getHeroPose,createPaintedHero,advanceRestoration} from '../src/paint.js';
+import {solveTwoBone, facePoint, sourceFootDrop, getHeroPose,createPaintedHero,advanceRestoration,guardianCue,summitPreview} from '../src/paint.js';
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
@@ -91,4 +91,21 @@ test('restoration blends once; loading a completed save is immediately complete'
   close(advanceRestoration(.5,true,.8),1);
   close(advanceRestoration(0,true,1/60,true),1);
   close(advanceRestoration(1,false,1/60),0);
+});
+
+test('guardian words use the supplied encounter cue, never reconstructed timing',()=>{
+  for(const cue of ['listen','listening'])assert.deepEqual(guardianCue({id:'moth',cue,state:'attack',impactIn:0}),{id:'moth',text:'HOLD E'});
+  assert.deepEqual(guardianCue({id:'moth',cue:'jump',state:'recover'}),{id:'moth',text:'JUMP'});
+  for(const cue of ['brace','avoid','approach','settle',undefined])assert.equal(guardianCue({id:'moth',cue}),null);
+  assert.equal(guardianCue(null),null);
+});
+
+test('downward preview is bounded, edge-directed and only for a collected summit',()=>{
+  const state={player:{x:480,w:30,vx:200,grounded:true,groundId:'summit'},platforms:[{id:'summit',kind:'branch',x:0,y:400,w:550,active:true},{id:'return',optional:true,x:705,y:555,w:190,active:true}],samples:[{collected:true,route:[{platformId:'summit'}]}]};
+  const before=JSON.stringify(state);assert.ok(summitPreview(state)>0);assert.ok(summitPreview(state)<=110);
+  close(summitPreview({...state,player:{...state.player,x:530}}),110);
+  for(const player of [{grounded:false},{vx:0},{vx:-200},{groundId:'ground'},{x:100}])close(summitPreview({...state,player:{...state.player,...player}}),0);
+  close(summitPreview({...state,samples:[{collected:false,route:[{platformId:'summit'}]}]}),0);
+  close(summitPreview({...state,platforms:[{...state.platforms[0],kind:'leaf'},state.platforms[1]]}),0);
+  close(summitPreview(state,true),0);close(summitPreview({...state,reducedMotion:true}),0);assert.equal(JSON.stringify(state),before);
 });
