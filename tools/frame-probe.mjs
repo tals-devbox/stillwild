@@ -1,0 +1,11 @@
+import {chromium} from '../.tools/playwright-core/package/index.mjs';
+const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--mute-audio','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows','--disable-features=CalculateNativeWinOcclusion']});
+const page=await browser.newPage({viewport:{width:1280,height:720}});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+if(process.argv.includes('--no-audio'))await page.route('**/src/audio.js',r=>r.fulfill({contentType:'text/javascript',body:'export function createAudio(){return {unlock(){},setScene(){},update(){},event(){},setMuted(){},setVolume(){},suspend(){},resume(){}};}'}));
+if(process.argv.includes('--no-render'))await page.route('**/src/renderer.js',r=>r.fulfill({contentType:'text/javascript',body:'export function createRenderer(){return {render(){},resize(){},camera:{x:0,y:0,zoom:1}};}'}));
+if(process.argv.includes('--no-css'))await page.route('**/style.css',r=>r.fulfill({contentType:'text/css',body:'.hidden{display:none!important}html,body{margin:0}canvas{width:1280px;height:720px}.overlay{position:absolute;inset:0}'}));
+await page.goto('http://127.0.0.1:4178',{waitUntil:'networkidle'});await page.bringToFront();
+await page.click('#begin');await page.waitForFunction(()=>window.__stillwild?.snapshot().mode==='playing');
+const probe=async()=>page.evaluate(async()=>{let frames=0;let active=true;const run=()=>{frames++;if(active)requestAnimationFrame(run);};requestAnimationFrame(run);const a=performance.now(),before=window.__stillwild.snapshot();await new Promise(r=>setTimeout(r,1500));active=false;const after=window.__stillwild.snapshot();return {frames,wall:performance.now()-a,visibility:document.visibilityState,focus:document.hasFocus(),before:{t:before.stats.playTime,x:before.player.x,mode:before.mode},after:{t:after.stats.playTime,x:after.player.x,mode:after.mode},loadError:!document.getElementById('load-error').classList.contains('hidden')};});
+const idle=await probe();await page.keyboard.down('ArrowRight');const moving=await probe();await page.keyboard.up('ArrowRight');
+console.log(JSON.stringify({idle,moving,errors}));await browser.close();

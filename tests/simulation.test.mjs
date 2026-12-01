@@ -90,7 +90,7 @@ test('warning, attack, recovery and cumulative charm produce harmless friends',(
   const s=createGame(),i=s.insects[0],top=s.platforms.find(p=>p.id===i.perchId);s.player.x=i.homeX-165;s.player.y=top.y-s.player.h;
   until(s,()=>i.state==='warning',{},3,'warning');
   assert.equal(i.calm,0);tick(s,{charm:true},.5);assert.equal(i.calm,0,'warnings cannot be charmed');
-  until(s,()=>i.state==='recover',()=>({jump:i.state==='warning'&&i.phase>1||s.player.vy<0,jumpPressed:i.state==='warning'&&i.phase>1&&s.player.grounded}),3,'recover');
+  until(s,()=>i.state==='recover',()=>({jump:i.state==='warning'&&i.phase>i.warningDuration-.1||s.player.vy<0,jumpPressed:i.state==='warning'&&i.phase>i.warningDuration-.1&&s.player.grounded}),3,'recover');
   until(s,()=>s.player.grounded,{},2,'land');
   assert.ok(!i.hitThisPass,'clean dodge earns listening window');
   tick(s,{charm:true},1);assert.ok(i.calm>0.4&&i.calm<1);
@@ -113,9 +113,14 @@ test('holding charm through an actual collision cannot buy friendship by tanking
   until(s,()=>i.state==='recover',{charm:true},5,'tank first rush');
   assert.ok(i.hitThisPass,'attack genuinely touched the player');
   assert.equal(i.charmable,false,'hurt creature needs a clean next pass');
+  assert.match(s.encounter.text,/touched you/,'context explains the blocked window');
   tick(s,{charm:true},2);
   assert.equal(i.calm,0,'holding charm after contact earns no progress');
   assert.ok(s.player.energy>0,'the miss remains recoverable');
+  go(s,i.safeRest.x-s.player.w/2,{jumpGaps:false});
+  until(s,()=>i.state==='recover'&&!i.hitThisPass&&i.charmable,{},10,'retreat earns a clean next pass');
+  until(s,()=>i.state==='calm',{charm:true},3,'first guardian listens after safe retreat');
+  assert.equal(s.stats.calmed,1);
 });
 
 test('entire five-chapter route completes using actual inputs and mandatory bridge',()=>{
@@ -163,4 +168,7 @@ test('entire five-chapter route completes using actual inputs and mandatory brid
 test('deterministic stepping and robust malformed save',()=>{
   const a=createGame(),b=createGame();for(let n=0;n<1000;n++){const input={right:n<400,jump:n%100<45,jumpPressed:n%100===0,charm:n>500};tick(a,input);tick(b,input);}
   assert.deepEqual(serializeGame(a),serializeGame(b));assert.equal(createGame('{bad').levelIndex,0);assert.equal(LEVELS.length,5);assert.equal(PHYSICS.speed,320);
-  const malformed=createGame({version:1,time:Infinity,stats:{samples:'oops'},current:{samples:5,calmed:{},pickups:false,insectProgre
+  const malformed=createGame({version:1,time:Infinity,stats:{samples:'oops'},current:{samples:5,calmed:{},pickups:false,insectProgress:{'insect-0':Infinity}}});
+  assert.equal(malformed.time,0);assert.equal(malformed.stats.samples,0);assert.equal(malformed.insects[0].calm,0);
+  a.insects[0].state='wary';a.insects[0].calm=.42;const partial=createGame(serializeGame(a));assert.equal(partial.insects[0].calm,.42,'partial friendship survives a reload');
+});

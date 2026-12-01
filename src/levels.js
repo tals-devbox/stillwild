@@ -60,8 +60,15 @@ function chapter(index) {
     }
     const top=platforms.find(p=>p.id===`terrace-${i}-${steps-1}`),guardX=top.x+top.w/2;
     const type=['beetle','moth','skimmer','beetle'][(i+index)%4],guardId=`insect-${i}`;
-    const rhythm=type==='moth'?{warningDuration:1.45,attackDuration:0.95,recoverDuration:4.5,calmDuration:2.1}:type==='skimmer'?{warningDuration:1.0,attackDuration:0.6,recoverDuration:4.1,calmDuration:1.9}:{warningDuration:1.1,attackDuration:0.75,recoverDuration:3.8,calmDuration:1.8};
-    insects.push({id:guardId,x:guardX-37,y:top.y-(type==='beetle'?46:100),w:type==='beetle'?74:64,h:type==='beetle'?46:48,type,state:'wary',calm:0,phase:0,dir:-1,homeX:guardX,homeY:top.y-(type==='beetle'?46:100),follow:i===0,guardSample:`sample-${i}`,perchId:top.id,attackBounds:{left:top.x+8,right:top.x+top.w-82},...rhythm});
+    const firstGuardian=index===0&&i===0;
+    const rhythm=firstGuardian?{warningDuration:1.65,attackDuration:.9,recoverDuration:4,calmDuration:1.5,attackSpeed:240,damage:8}:type==='moth'?{warningDuration:1.45,attackDuration:0.95,recoverDuration:4.5,calmDuration:2.1}:type==='skimmer'?{warningDuration:1.0,attackDuration:0.6,recoverDuration:4.1,calmDuration:1.9}:{warningDuration:1.1,attackDuration:0.75,recoverDuration:3.8,calmDuration:1.8};
+    insects.push({id:guardId,x:guardX-37,y:top.y-(type==='beetle'?46:100),w:type==='beetle'?74:64,h:type==='beetle'?46:48,type,state:'wary',calm:0,phase:0,dir:-1,homeX:guardX,homeY:top.y-(type==='beetle'?46:100),follow:i===0,guardSample:`sample-${i}`,perchId:top.id,firstGuardian,attackBounds:{left:top.x+(firstGuardian?145:8),right:top.x+top.w-82},...rhythm});
+    if(firstGuardian) {
+      const safeRest={x:top.x+55,y:top.y,radius:42};
+      insects[insects.length-1].safeRest=safeRest;
+      checkpoints.push({id:'listening-refuge',...safeRest,active:false,name:'Listening refuge',platformId:top.id});
+      signs.push({x:top.x+30,y:top.y-60,text:'Rest on the leftmost moss. Watch the amber ring fill; jump over the rush, then hold E while it listens.'});
+    }
     samples.push({id:`sample-${i}`,x:top.x+top.w-100,y:top.y-43,collected:false,name:cultureNames[index][i],kind:i===3?'culture':'specimen',guardId,route,branch:i});
     energyPickups.push({id:`dew-${i}`,x:center-585,y:groundY-145,collected:false,kind:'dew'});
     checkpoints.push({id:`rest-${i}`,x:center-850,y:groundY,active:false,name:`${['Moss','Reed','Root','Rain'][i]} refuge`,radius:80});

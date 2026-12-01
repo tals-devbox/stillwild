@@ -57,7 +57,7 @@ export function restartCheckpoint(s) {
 }
 function hurt(s,insect) {
   const p=s.player;if(p.invulnerable>0)return;
-  p.energy=Math.max(10,p.energy-18);p.invulnerable=1.5;p.vx=(p.x<insect.x?-1:1)*320;p.vy=-330;
+  p.energy=Math.max(10,p.energy-(insect.damage||18));p.invulnerable=1.5;p.vx=(p.x<insect.x?-1:1)*(insect.firstGuardian?170:320);p.vy=insect.firstGuardian?-210:-330;
   p.charmStun=1.5;
   event(s,'hurt',p.x,p.y,'Give it room. Hum when it rests.');
   message(s,'Give it room. Hum when it rests.',3);
@@ -90,6 +90,8 @@ function updateInsect(s,i,dt) {
   const resting=i.state==='recover';
   i.telegraph=i.state==='warning'?clamp(i.phase/(i.warningDuration||1.1),0,1):0;
   i.charmable=resting&&!i.hitThisPass;
+  i.inCharmRange=d<PHYSICS.charmRange;
+  i.listening=p.charming&&i.charmable&&!p.charmStun&&i.inCharmRange;
   if(p.charming&&resting&&!i.hitThisPass&&!p.charmStun&&d<PHYSICS.charmRange) {
     const rate=1/(i.calmDuration||(i.type==='caterpillar'?2.7:1.8));
     i.calm=Math.min(1,i.calm+dt*rate);
@@ -107,7 +109,7 @@ function updateInsect(s,i,dt) {
       // A broad feeler sweep, with a visible warning and a stationary safe edge.
       if(i.phase<0.5&&d<160&&p.grounded) {i.hitThisPass=true;hurt(s,i);}
     } else {
-      i.x+=i.dir*(i.type==='skimmer'?500:i.type==='moth'?300:340)*dt;
+      i.x+=i.dir*(i.attackSpeed||(i.type==='skimmer'?500:i.type==='moth'?300:340))*dt;
       i.x=clamp(i.x,i.attackBounds?.left??i.homeX-290,i.attackBounds?.right??i.homeX+260);
       if(i.type==='moth')i.y=i.homeY+Math.sin(Math.min(1,i.phase/(i.attackDuration||.95))*Math.PI)*75;
       else if(i.type==='skimmer')i.y=approach(i.y,i.homeY+52,dt*290);
@@ -121,6 +123,25 @@ function updateInsect(s,i,dt) {
     i.x=approach(i.x,i.homeX-i.w/2,dt*48);
     i.y=approach(i.y,i.homeY,dt*55);
   }
+}
+function encounterContext(s) {
+  const nearby=s.insects.filter(i=>i.state!=='calm'&&distance(s.player,i)<330).sort((a,b)=>distance(s.player,a)-distance(s.player,b))[0];
+  if(!nearby){s.encounter=null;s.encounterKey=null;return;}
+  const i=nearby;
+  let text,key=i.state;
+  if(i.state==='warning') {
+    const imminent=i.phase>(i.warningDuration||1.1)-.35;
+    key+=imminent?'-jump':'-wait';
+    text=imminent?'Jump now — over the rush!':'It is bracing. Watch the amber ring fill; get ready to jump.';
+  } else if(i.state==='attack')text='Over the rush! Let it pass, then step close and hold E.';
+  else if(i.state==='recover'&&i.hitThisPass){key+='-blocked';text='That rush touched you. Step aside or jump over the next; then it will listen.';}
+  else if(i.state==='recover'&&!i.inCharmRange){key+='-far';text='It is resting. Move closer, then hold E to hum.';}
+  else if(i.state==='recover'&&i.listening){key+='-listening';text=`It is listening. Keep holding E — ${Math.round(i.calm*100)}% befriended.`;}
+  else if(i.state==='recover'){key+='-ready';text='Now it is listening: hold E nearby to hum.';}
+  else text='Give it a little room. Jump over its rush, then hum while it rests.';
+  s.encounter={id:i.id,state:i.state,firstGuardian:!!i.firstGuardian,text,charmable:i.charmable,inCharmRange:i.inCharmRange,listening:i.listening,hitThisPass:!!i.hitThisPass,calm:i.calm};
+  const nextKey=i.id+':'+key;
+  if(s.encounterKey!==nextKey||s.messageTime<.4||i.listening){message(s,text,2);s.encounterKey=nextKey;}
 }
 function integratePlayer(s,input,dt) {
   const p=s.player;
@@ -176,6 +197,7 @@ export function updateGame(s,input={},dt=1/120) {
   integratePlayer(s,input,dt);
   const p=s.player;
   for(const i of s.insects)if(!s.finished||i.state==='calm')updateInsect(s,i,dt);
+  if(!s.finished)encounterContext(s);
   // The ending may be dismissed for a quiet walk. Keep physics and companions,
   // freeze the completed journey clock, and never re-enter the restoration gate.
   if(s.finished){p.energy=100;return;}
@@ -197,7 +219,7 @@ export function updateGame(s,input={},dt=1/120) {
     if(!guard||guard.state==='calm') {
       a.collected=true;s.stats.samples++;p.energy=Math.min(100,p.energy+12);
       event(s,'sample',a.x,a.y,a.name,a.kind);message(s,`${a.name} gathered. ${s.samples.filter(x=>x.collected).length}/4 cultures found.`,4);
-    } else if((a.hintTime||0)<s.time) {a.hintTime=s.time+5;message(s,'The insect guards this culture. Dodge, then hum during its rest.',4);}
+    } else if((a.hintTime||0)<s.time) {a.hintTime=s.time+5;if(!s.encounter)message(s,'The insect guards this culture. Dodge, then hum during its rest.',4);}
   }
   const ex=s.level.exit;
   if(Math.abs(p.x-ex.x)<115&&Math.abs(p.y+p.h-ex.y)<150) {
@@ -217,4 +239,7 @@ export function getObjective(s) {
   if(s.finished)return 'The root filters are alive. The forest can breathe again.';
   const remaining=s.samples.filter(a=>!a.collected);
   if(!remaining.length)return s.levelIndex===4?'Bring the cultures to the hollow tree. Press E to restore the root filter.':'Reach the glowing passage at the right edge; press E to continue.';
-  const bridge=s.insects.find(i=>i.type==='caterpill
+  const bridge=s.insects.find(i=>i.type==='caterpillar');
+  if(bridge&&bridge.state!=='calm'&&s.player.x>4400)return 'Befriend the great sleeper: dodge its feelers, then hold E while it rests.';
+  return `Gather ${remaining.length} living culture${remaining.length===1?'':'s'}. Dodge a warning, then hold E near the resting insect.`;
+}

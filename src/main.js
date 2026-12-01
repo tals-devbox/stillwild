@@ -1,4 +1,4 @@
-import {createGame,updateGame,serializeGame,restartCheckpoint,getObjective} from './simulation.js';
+import {createGame,updateGame,serializeGame,restartCheckpoint,getObjective,PHYSICS} from './simulation.js';
 import {LEVELS} from './levels.js';
 import {createRenderer} from './renderer.js';
 import {createAudio} from './audio.js';
@@ -10,10 +10,11 @@ const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));re
 let settings={muted:false,volume:.45,controls:false,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,...read(SETTINGS,{})};
 let saved=read(SAVE),state=createGame(),mode='title',returnMode='playing',audio=createAudio(),lastFrame=performance.now(),accumulator=0,lastSave=0,chapterTimer=0,lastChapter=-1,hasStarted=false,endingDismissed=false,lastAnnounced='';
 const assets={};
-for(const name of ['canopy','marsh','chasm','crown']){
- const image=new Image();image.onload=()=>{assets[name]=image;};image.src=`./assets/${name}.png`;
+for(const [name,file] of Object.entries({canopy:'canopy',marsh:'marsh',chasm:'chasm',crown:'crown',flora:'flora',insects:'insect-atlas',ledge:'ledge'})){
+ const image=new Image();image.onload=()=>{assets[name]=image;};image.src=`./assets/${file}.png`;
 }
 const renderer=createRenderer($('world'),assets);
+addEventListener('resize',()=>renderer.resize());
 const held=new Set(),pressed=new Set(),touch=new Set();
 const show=(id,on)=>$(id).classList.toggle('hidden',!on);
 const safeAudio=(method,...args)=>{try{return audio[method]?.(...args);}catch(error){console.warn('Audio:',error.message);}};
@@ -37,10 +38,12 @@ function setMode(next){
  mode=next;clearInput();accumulator=0;
  show('title-screen',next==='title');show('pause-screen',next==='paused');show('journal-screen',next==='journal');show('ending-screen',next==='ending');
  for(const id of ['hud','objective'])show(id,next==='playing'||next==='paused'||next==='journal');
- show('message',next==='playing'&&state.messageTime>0&&!!state.message);
+ show('message',next==='playing'&&state.messageTime>0&&!!state.message);show('encounter-hint',false);
  show('touch-controls',next==='playing'&&matchMedia('(pointer:coarse)').matches);
  if(next!=='playing')show('chapter-reveal',false);
  if(next==='playing'){safeAudio('resume');$('world').focus({preventScroll:true});}else if(next!=='ending')safeAudio('suspend');
+ if(next==='paused')$('resume').focus({preventScroll:true});
+ if(next==='journal')$('close-journal').focus({preventScroll:true});
  updateSettings();
 }
 async function startJourney(useSave){
@@ -84,11 +87,29 @@ function updateHUD(){
   $('reveal-number').textContent=`CHAPTER ${['I','II','III','IV','V'][lastChapter]||lastChapter+1}`;$('reveal-name').textContent=state.level.name;
   $('chapter-reveal').classList.remove('hidden');$('chapter-reveal').style.animation='none';void $('chapter-reveal').offsetWidth;$('chapter-reveal').style.animation='';chapterTimer=5;saveJourney();
  }
- if(state.messageTime>0&&state.message&&mode==='playing'){
+ const encounter=updateEncounterHint();
+ if(state.messageTime>0&&state.message&&mode==='playing'&&!encounter){
   if(lastAnnounced!==state.message){$('message').textContent=state.message;lastAnnounced=state.message;}
   show('message',true);$('message').classList.toggle('fade',state.messageTime<.5);
  }else show('message',false);
  show('controls-hint',mode==='playing'&&(settings.controls||state.stats.playTime<40));
+}
+function updateEncounterHint(){
+ const p=state.player;
+ const nearby=state.insects.filter(i=>i.state!=='calm').map(i=>({i,d:Math.hypot((i.x+i.w/2)-(p.x+p.w/2),(i.y+i.h/2)-(p.y+p.h/2))})).sort((a,b)=>a.d-b.d)[0];
+ if(mode!=='playing'||!nearby||nearby.d>460){show('encounter-hint',false);return false;}
+ const {i,d}=nearby;let label='GIVE IT ROOM',text='Approach gently. Watch its feelers before you play.';
+ if(i.state==='warning'){label='GET READY';text='It is bracing to charge. Release the charm; jump as it lunges.';}
+ else if(i.state==='attack'){label='JUMP CLEAR';text='Space to jump over it. Wait for its feelers to soften.';}
+ else if(i.state==='recover'){
+  if(i.charmable===false||i.hitThisPass){label='LET IT SETTLE';text='That charge startled you both. Dodge the next one, then play.';}
+  else if(i.inCharmRange===false||d>PHYSICS.charmRange){label='IT IS LISTENING';text='Step closer, then hold E or X to answer its call.';}
+  else{label='HOLD E · SOOTHE';text=p.charming?'Keep your song steady. Trust lasts between calls.':'Its feelers are soft. Hold E or X now.';}
+ }
+ $('encounter-label').textContent=label;$('encounter-text').textContent=text;
+ const trust=Math.round(Math.max(0,Math.min(1,i.calm||0))*100);
+ $('encounter-progress').textContent=trust?`${trust}% trust`:'';$('trust-fill').style.width=`${trust}%`;
+ $('encounter-hint').dataset.phase=i.state;show('encounter-hint',true);return true;
 }
 function finish(){
  saveJourney();$('ending-stats').innerHTML=`<div><strong>${state.stats.samples}</strong><span>LIVING SAMPLES</span></div><div><strong>${state.stats.calmed}</strong><span>INSECTS CALMED</span></div><div><strong>${formatTime(state.stats.playTime)}</strong><span>ON THE TRAIL</span></div>`;
@@ -97,16 +118,19 @@ function finish(){
 const movementKeys=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyA','KeyD','KeyW','KeyS','KeyE','KeyX','KeyJ','Tab','Escape','KeyM','KeyH','KeyF']);
 addEventListener('keydown',e=>{
  if(e.target instanceof HTMLInputElement)return;
- if(movementKeys.has(e.code))e.preventDefault();
- if(!held.has(e.code))pressed.add(e.code);held.add(e.code);
+ if($('new-confirm').open){if(e.code==='Escape'){$('new-confirm').close();e.preventDefault();}return;}
+ if(e.code==='Escape'&&!e.repeat){e.preventDefault();if(mode==='journal')setMode(returnMode);else pause();return;}
+ if(mode==='playing'){
+  if(movementKeys.has(e.code))e.preventDefault();
+  if(!held.has(e.code))pressed.add(e.code);held.add(e.code);
+  if(e.code==='Tab'&&!e.repeat){journal();return;}
+ }
  if(e.repeat)return;
- if(e.code==='Escape'){if(mode==='journal'){setMode(returnMode);}else pause();}
- if(e.code==='Tab')journal();
  if(e.code==='KeyM')toggleMute();
  if(e.code==='KeyH'){settings.controls=!settings.controls;saveSettings();updateSettings();}
  if(e.code==='KeyF')toggleFullscreen();
 });
-addEventListener('keyup',e=>{held.delete(e.code);if(movementKeys.has(e.code))e.preventDefault();});
+addEventListener('keyup',e=>{held.delete(e.code);if(mode==='playing'&&movementKeys.has(e.code))e.preventDefault();});
 addEventListener('blur',()=>{clearInput();if(mode==='playing')pause();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){saveJourney();if(mode==='playing')pause();safeAudio('suspend');}});
 addEventListener('pagehide',saveJourney);
