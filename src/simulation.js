@@ -113,17 +113,20 @@ function updateInsect(s,i,dt) {
     i.state='attack';i.phase=0;i.attackY=p.y+15;i.hitThisPass=false;
     event(s,'attack',i.x,i.y,null,i.type);
   } else if(i.state==='attack') {
+    let reachedEnd=false;
     if(i.type==='caterpillar') {
       // A broad feeler sweep, with a visible warning and a stationary safe edge.
       if(i.phase<0.5&&d<160&&p.grounded) {i.hitThisPass=true;hurt(s,i);}
     } else {
       i.x+=i.dir*(i.attackSpeed||(i.type==='skimmer'?500:i.type==='moth'?300:340))*dt;
-      i.x=clamp(i.x,i.attackBounds?.left??i.homeX-290,i.attackBounds?.right??i.homeX+260);
+      const left=i.attackBounds?.left??i.homeX-290,right=i.attackBounds?.right??i.homeX+260;
+      i.x=clamp(i.x,left,right);
+      reachedEnd=i.dir<0?i.x<=left:i.x>=right;
       if(i.type==='moth')i.y=i.homeY+Math.sin(Math.min(1,i.phase/(i.attackDuration||.95))*Math.PI)*75;
       else if(i.type==='skimmer')i.y=approach(i.y,i.homeY+52,dt*290);
       if(overlap(p,{x:i.x+8,y:i.y+8,w:i.w-16,h:i.h-10})) {i.hitThisPass=true;hurt(s,i);}
     }
-    if(i.phase>(i.attackDuration||.75)) {i.state='recover';i.phase=0;event(s,'recover',i.x,i.y,i.hitThisPass?'Give it room on its next pass':'Now: hold E to hum',i.type);}
+    if(reachedEnd||i.phase>(i.attackDuration||.75)) {i.state='recover';i.phase=0;event(s,'recover',i.x,i.y,i.hitThisPass?'Give it room on its next pass':'Now: hold E to hum',i.type);}
   } else if(i.state==='recover'&&i.phase>(i.recoverDuration||(i.type==='caterpillar'?4.8:3.8))) {
     i.state='wary';i.phase=-0.2;
   }
@@ -132,24 +135,56 @@ function updateInsect(s,i,dt) {
     i.y=approach(i.y,i.homeY,dt*55);
   }
 }
+function contactPrediction(s,i) {
+  if(i.state!=='warning'&&i.state!=='attack')return Infinity;
+  const p=s.player;
+  const warningLeft=i.state==='warning'?Math.max(0,(i.warningDuration||1.1)-i.phase):0;
+  if(i.type==='caterpillar')return distance(p,i)<160&&(i.state==='warning'||i.phase<.5)?warningLeft:Infinity;
+  const dir=i.dir||1,speed=i.attackSpeed||(i.type==='skimmer'?500:i.type==='moth'?300:340);
+  // Ignore a rush that has already passed the player's entire collision body.
+  if(dir<0&&i.x+i.w-8<=p.x||dir>0&&i.x+8>=p.x+p.w)return Infinity;
+  const gap=dir<0?(i.x+8)-(p.x+p.w):p.x-(i.x+i.w-8);
+  const closingSpeed=speed-dir*p.vx;
+  if(closingSpeed<=0)return Infinity;
+  // Account for player movement while the creature finishes bracing, then use
+  // relative horizontal velocity to predict arrival rather than attack onset.
+  const gapAtRush=Math.max(0,gap+dir*p.vx*warningLeft);
+  const travel=gapAtRush/closingSpeed;
+  const attackLeft=i.state==='attack'?Math.max(0,(i.attackDuration||.75)-i.phase):(i.attackDuration||.75);
+  if(travel>attackLeft)return Infinity;
+  const arrival=warningLeft+travel;
+  const projectedX=p.x+p.vx*arrival;
+  const left=i.attackBounds?.left??i.homeX-290,right=i.attackBounds?.right??i.homeX+260;
+  // A moss refuge beyond the charge's endpoint is a valid way to avoid it.
+  if(dir<0&&projectedX+p.w<=left+8||dir>0&&projectedX>=right+i.w-8)return Infinity;
+  return arrival;
+}
 function encounterContext(s) {
   const nearby=s.insects.filter(i=>i.state!=='calm'&&distance(s.player,i)<330).sort((a,b)=>distance(s.player,a)-distance(s.player,b))[0];
   if(!nearby){s.encounter=null;s.encounterKey=null;return;}
   const i=nearby;
   let text,key=i.state,cue='brace';
-  if(i.state==='warning') {
-    const imminent=i.phase>(i.warningDuration||1.1)-.35;
+  const impactIn=contactPrediction(s,i);
+  const warningLeft=i.state==='warning'?Math.max(0,(i.warningDuration||1.1)-i.phase):0;
+  const arrivalWithinRush=impactIn-warningLeft+(i.state==='attack'?i.phase:0);
+  // Close flyers need extra lift time for their raised wings. Distant rushes
+  // cue their arrival instead of asking for a premature jump during bracing.
+  const jumpLead=i.type==='caterpillar'?.3:(i.type==='moth'||i.type==='skimmer')&&arrivalWithinRush<.18?.4:.35;
+  const imminent=impactIn<=jumpLead&&s.player.grounded;
+  if((i.state==='warning'||i.state==='attack')&&imminent) {
+    cue='jump';key+='-jump';text=i.type==='caterpillar'?'Jump now — clear the feeler sweep!':'Jump now — clear its approaching rush!';
+  } else if(i.state==='warning') {
     const close=distance(s.player,i)<130;
-    cue=imminent?'jump':'brace';
-    key+=imminent?'-jump':close?'-close':'-wait';
-    text=imminent?'Jump now — over the rush!':close?'Step back. Give it room; jump before the amber ring fills.':'It is bracing. Watch the amber ring fill; get ready to jump.';
+    cue=s.player.grounded?'brace':'avoid';
+    key+=s.player.grounded?close?'-close':'-wait':'-airborne';
+    text=!s.player.grounded?'Stay clear. Let it pass beneath you.':!Number.isFinite(impactIn)?'You are clear of its rush. Wait here; answer when it rests.':close?'Step back. Give it room; watch for the jump cue.':'It is bracing. Give it room; jump when its rush approaches.';
   } else if(i.state==='attack'){cue='avoid';text='Stay clear; answer after it passes.';}
   else if(i.state==='recover'&&i.hitThisPass){cue='settle';key+='-blocked';text='That rush touched you. Step aside or jump over the next; then it will listen.';}
   else if(i.state==='recover'&&!i.inCharmRange){cue='approach';key+='-far';text='It is resting. Move closer, then hold E to hum.';}
   else if(i.state==='recover'&&i.listening){cue='listening';key+='-listening';text=`It is listening. Keep holding E — ${Math.round(i.calm*100)}% befriended.`;}
   else if(i.state==='recover'){cue='listen';key+='-ready';text='Now it is listening: hold E nearby to hum.';}
   else text='Give it a little room. Jump over its rush, then hum while it rests.';
-  s.encounter={id:i.id,state:i.state,cue,firstGuardian:!!i.firstGuardian,text,charmable:i.charmable,inCharmRange:i.inCharmRange,listening:i.listening,hitThisPass:!!i.hitThisPass,calm:i.calm};
+  s.encounter={id:i.id,state:i.state,cue,impactIn:Number.isFinite(impactIn)?impactIn:null,firstGuardian:!!i.firstGuardian,text,charmable:i.charmable,inCharmRange:i.inCharmRange,listening:i.listening,hitThisPass:!!i.hitThisPass,calm:i.calm};
   const nextKey=i.id+':'+key;
   if(s.encounterKey!==nextKey||s.messageTime<.4||i.listening){message(s,text,2);s.encounterKey=nextKey;}
 }

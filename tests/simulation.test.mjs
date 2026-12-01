@@ -53,8 +53,11 @@ function jumpTo(s,x,targetY=Infinity) {
 function collectStation(s,index) {
   const sample=s.samples[index],guard=s.insects.find(i=>i.id===sample.guardId),route=sample.route;
   go(s,route[0].x-220);
-  for(const node of route) {
+  for(const [tier,node] of route.entries()) {
     const platform=s.platforms.find(p=>p.id===node.platformId);
+    // The summit guardian can already see the final approach. Watch its pass
+    // from the lower fold instead of jumping blindly into an active rush.
+    if(tier===route.length-1&&guard.state!=='calm')until(s,()=>guard.state==='recover',{},8,'watch summit pass before climbing');
     jumpTo(s,platform.x+Math.min(100,platform.w/3),platform.y-s.player.h+5);
   }
   const top=s.platforms.find(p=>p.id===guard.perchId);
@@ -147,21 +150,67 @@ test('holding charm through an actual collision cannot buy friendship by tanking
   assert.equal(s.stats.calmed,1);
 });
 
-test('close skimmer and moth cue a jump before the fast pass, then tell the player to stay clear',()=>{
-  for(const type of ['skimmer','moth']) {
+test('projected arrival cues clean 650ms jumps and friendship across spacing, direction and response delay',()=>{
+  let trials=0,warningJumps=0,attackJumps=0;
+  for(const type of ['skimmer','moth','beetle'])for(const separation of [39,80,120,165,210,240])for(const dir of [-1,1])for(const responseDelay of [0,.05,.1,.15,.175,.2,.25]) {
     const s=createGame({version:1,levelIndex:1,current:{}}),i=s.insects.find(q=>q.type===type),top=s.platforms.find(p=>p.id===i.perchId);
-    s.player.x=i.x-39;s.player.y=top.y-s.player.h;s.player.grounded=true;s.player.invulnerable=0;
-    i.state='warning';i.phase=i.warningDuration-.42;i.dir=-1;
-    tick(s);assert.equal(s.encounter.cue,'brace');assert.match(s.encounter.text,/Step back/);
-    i.phase=i.warningDuration-.3;
-    tick(s);assert.equal(s.encounter.cue,'jump','anticipation is explicit before attack');
-    tick(s,{jump:true,jumpPressed:true});
-    until(s,()=>i.state==='attack',{jump:true},1,'anticipated pass starts');
-    assert.equal(s.encounter.cue,'avoid');assert.match(s.encounter.text,/Stay clear/);
-    until(s,()=>i.state==='recover',{jump:true},2,'anticipated pass ends');
-    assert.equal(i.hitThisPass,false,`${type} can be cleanly avoided from close range using its warning cue`);
-    tick(s);assert.equal(s.encounter.cue,'listen');
+    // Focused encounter setup only. The trial below changes the world solely
+    // through ordinary controller inputs; jump duration matches the cold play.
+    s.player.x=i.x+dir*separation;s.player.y=top.y-s.player.h;s.player.grounded=true;s.player.invulnerable=0;
+    i.state='warning';i.phase=0;i.dir=dir;
+    let cueTime=null,jumpTime=null,jumpState=null,hits=0,sawAirAvoid=false;
+    for(let n=0;n<12/DT&&i.state!=='calm';n++) {
+      if(cueTime===null&&s.encounter?.cue==='jump')cueTime=s.time;
+      const launch=jumpTime===null&&cueTime!==null&&s.time-cueTime>=responseDelay&&s.player.grounded;
+      if(launch){jumpTime=s.time;jumpState=i.state;}
+      const jumping=jumpTime!==null&&s.time-jumpTime<.65;
+      updateGame(s,{jump:jumping,jumpPressed:launch,charm:jumpTime!==null&&!jumping},DT);
+      hits+=s.events.filter(e=>e.type==='hurt').length;s.events.length=0;
+      if(!s.player.grounded&&s.encounter?.cue==='avoid')sawAirAvoid=true;
+    }
+    const label=`${type} separation${separation} direction${dir} response${responseDelay}`;
+    assert.equal(hits,0,`${label}: cue-following jump avoids every contact`);
+    assert.equal(i.state,'calm',`${label}: clean pass allows an ordinary E song`);
+    assert.ok(sawAirAvoid,`${label}: airborne cue says stay clear`);
+    if(separation===39)assert.equal(jumpState,'warning',`${label}: close contact is anticipated`);
+    if(separation===210&&type==='moth')assert.equal(jumpState,'attack',`${label}: distant moth is anticipated during approach`);
+    trials++;if(jumpState==='warning')warningJumps++;else attackJumps++;
   }
+  console.log('Predictive cue trials:',JSON.stringify({trials,warningJumps,attackJumps,hits:0,friendships:trials}));
+});
+
+test('predictive cues respect safe charge bounds and the stationary sleeper sweep',()=>{
+  const refuge=createGame(),guard=refuge.insects[0],top=refuge.platforms.find(p=>p.id===guard.perchId);
+  refuge.player.x=guard.safeRest.x-15;refuge.player.y=top.y-62;refuge.player.grounded=true;
+  guard.state='warning';guard.phase=guard.warningDuration-.1;guard.dir=-1;
+  tick(refuge);assert.equal(refuge.encounter.impactIn,null);assert.equal(refuge.encounter.cue,'brace');assert.match(refuge.encounter.text,/clear of its rush/);
+  for(const responseDelay of [0,.05,.15,.2,.25]) {
+    const s=createGame({version:1,levelIndex:2,current:{}}),i=s.insects.find(q=>q.type==='caterpillar');
+    s.player.x=i.homeX-100;s.player.y=s.level.groundY-62;s.player.grounded=true;s.player.invulnerable=0;
+    i.state='warning';i.phase=0;
+    let cueTime=null,jumpTime=null,hits=0;
+    for(let n=0;n<10/DT&&i.state!=='calm';n++) {
+      if(cueTime===null&&s.encounter?.cue==='jump')cueTime=s.time;
+      const launch=jumpTime===null&&cueTime!==null&&s.time-cueTime>=responseDelay;if(launch)jumpTime=s.time;
+      const held=jumpTime!==null&&s.time-jumpTime<.65;
+      updateGame(s,{jump:held,jumpPressed:launch,charm:jumpTime!==null&&!held},DT);
+      hits+=s.events.filter(e=>e.type==='hurt').length;s.events.length=0;
+    }
+    assert.equal(hits,0,`sleeper response ${responseDelay}`);assert.equal(i.state,'calm');assert.equal(s.platforms.find(p=>p.insectId===i.id).active,true);
+  }
+});
+
+test('moving rush relaxes immediately at its physical extent; stationary sweep keeps its duration',()=>{
+  for(const type of ['moth','skimmer','beetle'])for(const dir of [-1,1]) {
+    const s=createGame({version:1,levelIndex:1,current:{}}),i=s.insects.find(q=>q.type===type);
+    const speed=i.attackSpeed||(type==='skimmer'?500:type==='moth'?300:340),bound=dir<0?i.attackBounds.left:i.attackBounds.right;
+    i.state='attack';i.phase=.1;i.dir=dir;i.x=bound-dir*speed*DT*.5;
+    tick(s);
+    assert.equal(i.state,'recover',`${type} direction${dir}: stopped body is harmless and listening`);
+    assert.ok(i.phase<i.attackDuration,'transition happens before maximum attack time');
+  }
+  const s=createGame({version:1,levelIndex:2,current:{}}),i=s.insects.find(q=>q.type==='caterpillar');i.state='attack';i.phase=.1;
+  tick(s);assert.equal(i.state,'attack','stationary feeler sweep is unchanged');
 });
 
 test('entire five-chapter route completes using actual inputs and mandatory bridge',()=>{
