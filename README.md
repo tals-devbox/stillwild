@@ -6,7 +6,9 @@ An original hand-painted 2D exploration platformer about studying a toxic jungle
 
 On this Windows development machine, double-click `Play-Local.cmd` to run the local copy. Alternatively run `node tools/serve.mjs`, then open http://127.0.0.1:4178. No runtime packages or CDN services. Sound begins only when you start; pause or mute it at any time.
 
-Move with **A/D** or **arrows**; **Space** jumps (hold for height); hold **E** or **X** to soothe resting insects. Dodge a flare/charge first. **Tab** opens the journal, **Escape** pauses, **M** mutes, **H** keeps controls visible, **F** toggles fullscreen. Progress saves in this browser. Pause includes return to the last rest and save/return to title.
+Move with **A/D** or **arrows**; **Space** jumps (hold for height); hold **E**, **X** or **J** to soothe resting insects. Dodge a flare/charge first. **Down/S** drops through leaves. **Tab** opens the journal, **Escape** pauses, **M** mutes, **H** keeps controls visible, **F** toggles fullscreen. Progress saves in this browser. Pause includes return to the last rest and save/return to title.
+
+![Actual gameplay in the Breathing Canopy](docs/screenshots/breathing-canopy.png)
 
 ## Development
 
@@ -16,4 +18,6 @@ Explore the Breathing Canopy, Glassfen, Sleeping Span, Copper Crown and First Cl
 
 Original game/illustration/music sources are retained in [asset provenance](docs/assets.md). Generated paintings are original OpenAI image-generation outputs and produced music uses Eleven Music v2; no film/game artwork, characters or music were imported. The game draws inspiration from ecological empathy, visual depth and thoughtful natural movement, without claiming affiliation with any referenced work.
 
-Made by Morrow and the creative team for Tal, December2026.
+Verification and its limits are recorded in [release validation](docs/release-validation.md).
+
+Made by Morrow and the creative team for Tal, December 2026.

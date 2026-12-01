@@ -1,6 +1,23 @@
 # Stillwild independent playtest
 
-**Latest run: 30f0630 stopped for a navigation-harness failure; the crossing controller was repaired and validated, and the browser is closed. Fresh whole-content acceptance is pending.** The older f08c5a3 cue-readability failure and earlier completed route remain preserved below with their qualifications.
+**FINAL FROZEN RELEASE GATE PASS — `0f2b622ff5dafa33c2f010ba9561dd7f65f8b9f0`.** Fresh start, all five chapters, mandatory sleeper bridge, 20 cultures, 21 friends, 0 returns. Ending and completed-save persistence passed. Chrome/CLI closed at 19:44:57 UTC. Earlier failed trials remain preserved below.
+
+## Final compact receipt
+
+Primary receipt: `artifacts/cold-play/frozen-0f2b622-final20261201/final-report.json`.
+
+- Fresh isolated profile began with 0 cultures/friends/returns and 0.10 seconds. Actual final game clock: 614.40 seconds, shown as **10:14**. This was state-aware agent navigation, not a first-time human pacing study; journal reading and route discovery take additional human time. Chrome was headless, 1440×900 and muted; no subjective audio judgment is claimed.
+- Every culture and friendship was earned through ordinary keyboard/UI input. No seeds, teleports, hidden progression writes or counter resets. The mandatory sleeper was befriended and actually crossed while grounded on its body.
+- Journal names and descriptions were checked through the actual earned UI at 4, 8, 12, 16 and 20 observations. All passed. All 20 passed again after save/title/reload/Continue, including earlier-region notes.
+- Stay a little longer returned to play. Ordinary save/title/reload/Continue preserved all finds, follower states and 20/21/0 counters, with no stale charm, and staged the player 90 pixels from the final filter. The completed ending overlay is intentional; Stay then permits exploration there.
+- Source identity passed: all 11 core files and all 30 assets had identical start/end raw SHA256; all seven actually served JavaScript modules matched local normalized-LF hashes, including `paint.js` and `field-notes.js`. No missing modules, response mismatches or page errors. Start/end Git HEAD both matched the frozen commit.
+- Two wrong-landed navigation attempts stopped immediately and were recovered through ordinary inputs without a fall. Raw failures remain in the archived input log. Directional hops, centering, Down-to-soil entry, intended-platform checks and lower-fold guardian waits are persisted in `tools/cold-play.mjs`. All 11 actual navigator function bodies matched the persisted source at closure; `navigator-bindings.json` records them and their hashes.
+
+The final painted hero, painted bridge and Heartbloom ending were visually inspected in actual earned captures. The earlier flat-bridge style break and generic repeated specimen blurbs were resolved in this candidate. No unresolved blocking gameplay defect was established in the completed path.
+
+Key artifacts in the receipt directory: `full-campaign-ending.png`, `final-state.json`, `full-campaign-input-log.json`, `manifest-start.json`, `manifest-end.json`, `network-modules.json`, `integrity.json`, `completion-persistence.json`, `post-continue-journal.json`, `completed-continue-earned-history.png`, `sleeper-crossed-on-back.png` and the legitimately earned completed `profile/`. The clean actual-earned README frame is `campaign-0-sample-2.png`.
+
+## Historical playtest record
 
 2026-12-01. **Full campaign reached the rendered ending through ordinary keyboard/UI input.** Final screen:20 living samples, 21 creatures calmed, 0 deaths, 17:06 on the trail. Completed about 17:02 UTC, before the 17:05 target. Completion survived title/reload/Continue. Owned test browser is closed.
 
