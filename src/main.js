@@ -11,7 +11,7 @@ const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));re
 let settings={muted:false,volume:.45,controls:false,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,...read(SETTINGS,{})};
 let saved=read(SAVE),state=createGame(),mode='title',returnMode='playing',audio=createAudio(),lastFrame=performance.now(),accumulator=0,lastSave=0,chapterTimer=0,lastChapter=-1,hasStarted=false,endingDismissed=false,lastAnnounced='';
 const assets={};
-for(const [name,file] of Object.entries({canopy:'canopy.jpg',marsh:'marsh.jpg',chasm:'chasm.jpg',crown:'crown.jpg',flora:'flora.png',insects:'insect-atlas-clean.png',ledge:'ledge.png'})){
+for(const [name,file] of Object.entries({canopy:'canopy.jpg',marsh:'marsh.jpg',chasm:'chasm.jpg',crown:'crown.jpg',flora:'flora.png',insects:'insect-atlas-clean.png',ledge:'ledge.png',heroCore:'hero-core.png',heroLimbs:'hero-limbs.png',heartwood:'heartbloom.png'})){
  const image=new Image();image.decoding='async';image.fetchPriority=name==='canopy'?'high':'auto';image.onload=()=>{assets[name]=image;};image.src=`./assets/${file}`;
 }
 const renderer=createRenderer($('world'),assets);
@@ -33,6 +33,9 @@ function updateSettings(){
 function refreshTitle(){
  saved=read(SAVE);
  show('continue',!!saved);
+ $('continue').classList.toggle('primary',!!saved);$('continue').classList.toggle('secondary',!saved);
+ $('begin').classList.toggle('primary',!saved);$('begin').classList.toggle('secondary',!!saved);
+ const actions=$('begin').parentElement;actions.insertBefore(saved?$('continue'):$('begin'),actions.firstChild);
  $('continue-chapter').textContent=saved?(LEVELS[saved.levelIndex]?.name||'Saved journey'):'';
  $('begin').innerHTML=saved?'Begin anew <span aria-hidden="true">→</span>':'Begin the journey <span aria-hidden="true">→</span>';
 }
@@ -117,9 +120,16 @@ function updateEncounterHint(){
  }
  const context=state.encounter?.id===i.id?state.encounter:null;
  if(context){label=({brace:'MAKE ROOM',jump:'JUMP NOW',avoid:'STAY CLEAR',settle:'LET IT SETTLE',approach:'MOVE CLOSER',listen:'HOLD E · SOOTHE',listening:'KEEP YOUR SONG STEADY'})[context.cue]||label;text=context.text||text;}
+ if(i.firstGuardian&&context?.cue==='listen')text='Hold E without releasing until the trust bar fills. Your song takes about two seconds.';
+ if(i.firstGuardian&&context?.cue==='listening')text='Keep E held until the bar fills. It is staying to listen.';
  setText('encounter-label',label);setText('encounter-text',text);
  const trust=Math.round(Math.max(0,Math.min(1,i.calm||0))*100);
- setText('encounter-progress',trust?`${trust}% trust`:'');$('trust-fill').style.width=`${trust}%`;
+ setText('encounter-progress',`${trust}% trust`);$('trust-fill').style.width=`${trust}%`;if($('trust-meter').getAttribute('aria-valuenow')!==String(trust))$('trust-meter').setAttribute('aria-valuenow',String(trust));
+ const blocked=i.state==='recover'&&!!i.hitThisPass,inRange=d<PHYSICS.charmRange;
+ const stage=i.state==='recover'&&!blocked?'song':context?.cue==='jump'||i.state==='attack'?'dodge':'watch';
+ for(const step of document.querySelectorAll('.encounter-sequence [data-stage]'))step.classList.toggle('current',step.dataset.stage===stage);
+ setText('encounter-range',blocked?'Wait for the next clean pass.':i.state==='recover'?(inRange?'In song range · hold until the bar fills.':'Outside song range · move closer while it rests.'):'Let its rush pass, then answer with your song.');
+ $('encounter-range').classList.toggle('ready',i.state==='recover'&&!blocked&&inRange);
  $('encounter-hint').dataset.phase=i.state;show('encounter-hint',true);return true;
 }
 function finish(){
@@ -171,6 +181,7 @@ $('volume').oninput=e=>{settings.volume=Number(e.target.value)/100;saveSettings(
 $('keep-controls').onchange=e=>{settings.controls=e.target.checked;saveSettings();updateSettings();};$('reduce-motion').onchange=e=>{settings.reducedMotion=e.target.checked;saveSettings();updateSettings();};
 async function toggleFullscreen(){try{if(document.fullscreenElement)await document.exitFullscreen();else await $('game-shell').requestFullscreen();}catch{}$('fullscreen').textContent=document.fullscreenElement?'Leave fullscreen':'Enter fullscreen';}
 $('fullscreen').onclick=toggleFullscreen;
+document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Leave fullscreen':'Enter fullscreen';renderer.resize();});
 $('ending-explore').onclick=()=>{endingDismissed=true;setMode('playing');};$('ending-title').onclick=toTitle;
 if($('ending-sound'))$('ending-sound').onclick=toggleMute;
 $('world').tabIndex=0;

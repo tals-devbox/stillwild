@@ -24,12 +24,12 @@ try{
  const x=await page.evaluate(()=>window.__stillwild.snapshot().player.x);
  await page.keyboard.down('ArrowRight');await page.waitForTimeout(1100);await page.keyboard.up('ArrowRight');
  assert.ok(await page.evaluate(()=>window.__stillwild.snapshot().player.x)>x+100,'normal input advances actual rendered app');
- await page.keyboard.press('Escape');await page.locator('#volume').focus();await page.keyboard.press('ArrowLeft');await page.keyboard.press('Escape');assert.equal(await mode(page),'playing');
- await page.keyboard.press('Escape');await page.locator('#keep-controls').check();await page.keyboard.press('Escape');assert.equal(await mode(page),'playing');
+ await page.keyboard.press('Escape');await page.click('#fullscreen');await page.waitForFunction(()=>!!document.fullscreenElement);assert.equal(await page.locator('#fullscreen').innerText(),'Leave fullscreen');await page.evaluate(()=>document.exitFullscreen());await page.waitForFunction(()=>document.getElementById('fullscreen').textContent==='Enter fullscreen');await page.locator('#volume').focus();await page.keyboard.press('ArrowLeft');await page.keyboard.press('Escape');assert.equal(await mode(page),'playing');
+ await page.keyboard.press('Escape');await page.locator('#keep-controls').check();await page.keyboard.press('Escape');assert.equal(await mode(page),'playing');assert.equal(await page.locator('#controls-hint').isVisible(),true);
  await page.keyboard.press('Tab');assert.equal(await mode(page),'journal');
  await page.keyboard.press('Tab');assert.equal(await mode(page),'journal');assert.notEqual(await page.evaluate(()=>document.activeElement.id),'pause-toggle');
  await page.screenshot({path:dir+'/journal-desktop.png'});await page.keyboard.press('Escape');assert.equal(await mode(page),'playing');
- await page.keyboard.press('Escape');await page.click('#save-quit');assert.equal(await mode(page),'title');
+ await page.keyboard.press('Escape');await page.click('#save-quit');assert.equal(await mode(page),'title');assert.equal(await page.evaluate(()=>document.querySelector('.title-actions').firstElementChild.id),'continue');assert.equal(await page.locator('#continue').evaluate(e=>e.classList.contains('primary')),true);
  await page.click('#begin');assert.equal(await page.locator('#new-confirm').evaluate(e=>e.open),true);await page.keyboard.press('Escape');assert.equal(await page.locator('#new-confirm').evaluate(e=>e.open),false);
  await page.click('#continue');assert.equal(await mode(page),'playing');results.push('Keyboard start/movement, menu Escape, journal focus, save/continue and cancel-new passed');await context.close();
 

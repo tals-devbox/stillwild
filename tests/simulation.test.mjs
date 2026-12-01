@@ -111,6 +111,62 @@ test('fall recovery retains cultures and friends, save restores checkpoint and b
   restartCheckpoint(bridge);assert.equal(bridge.player.x,4690);
 });
 
+test('rebreather depletion restores the checkpoint without losing discoveries; dew and refuge refill once',()=>{
+  const earned=createGame();tick(earned,{},.2);collectStation(earned,0);go(earned,1800,{jumpGaps:false});
+  const checkpoint={...earned.checkpoint},deaths=earned.stats.deaths;
+  assert.equal(earned.samples[0].collected,true);assert.equal(earned.insects[0].state,'calm');
+  // Focused resource fixture: the culture and friend above were genuinely
+  // earned through controller inputs; only remaining filter charge is reduced.
+  earned.player.energy=DT*.01;earned.events.length=0;
+  updateGame(earned,{},DT);
+  assert.equal(earned.stats.deaths,deaths+1,'zero charge actually takes the recovery branch');
+  assert.equal(earned.player.energy,100);assert.equal(earned.player.x,checkpoint.x);assert.equal(earned.player.y,checkpoint.y);
+  assert.equal(earned.events.filter(e=>e.type==='respawn').length,1);
+  assert.equal(earned.samples[0].collected,true);assert.equal(earned.insects[0].state,'calm');
+  assert.equal(earned.stats.samples,1);assert.equal(earned.stats.calmed,1);
+
+  const s=createGame(),dew=s.energyPickups.find(p=>p.id==='dew-0'),leaf=s.platforms.find(p=>p.id==='terrace-0-0');
+  // Focused pickup fixture begins on the broad first leaf, outside collection
+  // radius. From this point pickup/revisits/refuge travel use inputs only.
+  Object.assign(s.player,{x:leaf.x+155,y:leaf.y-s.player.h,vx:0,vy:0,grounded:true,energy:35});
+  s.events.length=0;const events=[];let inside=false,entries=0;
+  const step=input=>{
+    updateGame(s,input,DT);events.push(...s.events);s.events.length=0;
+    const near=Math.hypot(s.player.x+s.player.w/2-dew.x,s.player.y+s.player.h/2-dew.y)<48;
+    if(near&&!inside)entries++;inside=near;
+  };
+  for(let n=0;n<2/DT&&!dew.collected;n++)step({left:true});
+  assert.equal(dew.collected,true);assert.ok(s.player.energy>62&&s.player.energy<=63,'dew restores 28 charge after gentle drain');
+  for(const [input,seconds] of [[{},.15],[{right:true},.25],[{left:true},.5],[{right:true},.5]])for(let n=0;n<seconds/DT;n++)step(input);
+  assert.ok(entries>=2,'controller path actually leaves and revisits the dew collection radius');
+  assert.equal(events.filter(e=>e.type==='energy'&&e.x===dew.x&&e.y===dew.y).length,1,'crossing a gathered dew again emits no duplicate pickup');
+  assert.ok(s.player.energy<64,'revisits do not grant the refill again');
+  go(s,435,{jumpGaps:false});const beforeRest=s.player.energy;
+  assert.ok(beforeRest<100,'refuge fill is gradual');
+  tick(s,{},2);
+  assert.equal(s.player.energy,100,'standing at the reached refuge completes refill');
+  assert.equal(s.checkpoint.id,'rest-0');
+});
+
+test('ongoing saves keep their checkpoint while completed saves stage only earned friends at the final filter',()=>{
+  const ongoing=createGame({version:1,levelIndex:1,current:{}}),rest=ongoing.checkpoints.find(c=>c.id==='rest-1');
+  ongoing.checkpoint={id:rest.id,x:rest.x,y:rest.y-ongoing.player.h};
+  const ongoingSave=serializeGame(ongoing),continued=createGame(ongoingSave);
+  assert.equal(continued.levelIndex,1);assert.equal(continued.player.x,rest.x);assert.equal(continued.player.y,rest.y-continued.player.h);assert.equal(continued.finished,false);
+  const final=createGame({version:1,levelIndex:4,current:{samples:['sample-0'],calmed:['insect-0','insect-1']},stats:{samples:1,calmed:2,playTime:765,deaths:3}});
+  final.finished=true;const saved=serializeGame(final),restored=createGame(saved);
+  assert.equal(restored.levelIndex,4);assert.equal(restored.player.x,restored.level.exit.x-90);assert.equal(restored.player.y,restored.level.groundY-restored.player.h);assert.equal(restored.player.invulnerable,0);
+  assert.deepEqual(restored.stats,saved.stats,'completion composition does not change achievements or time');
+  assert.equal(restored.samples.filter(a=>a.collected).length,1);assert.equal(restored.insects.filter(i=>i.state==='calm').length,2,'staging creates no friendship');
+  for(const friend of restored.insects.filter(i=>i.state==='calm'&&i.follow))assert.ok(Math.abs(friend.x-restored.player.x)<150&&Math.abs(friend.y-restored.player.y)<40,'earned companions are visible beside the restored ending');
+  assert.equal(restored.insects.find(i=>i.type==='moth').follow,false,'reload does not create a new following relationship');
+  const x=restored.player.x;tick(restored,{left:true},.8);assert.ok(restored.player.x<x-100);assert.equal(restored.stats.playTime,saved.stats.playTime);
+  const mismatched=createGame({...saved,levelIndex:0,current:{calmed:['insect-0'],samples:['sample-0']},history:{'chapter-5':saved.current}});
+  assert.equal(mismatched.levelIndex,4);assert.equal(mismatched.insects.filter(i=>i.state==='calm').length,2,'final history is used rather than another chapter record');
+  const noFinalRecord=createGame({...saved,levelIndex:0,current:{calmed:['insect-0'],samples:['sample-0']},history:{}});
+  assert.equal(noFinalRecord.insects.filter(i=>i.state==='calm').length,0);assert.equal(noFinalRecord.samples.filter(a=>a.collected).length,0,'missing final evidence never creates achievements');
+});
+
 test('an actually befriended companion keeps pace through sustained movement and turns',()=>{
   const s=createGame();tick(s,{},.2);collectStation(s,0);
   const friend=s.insects.find(i=>i.id==='insect-0');
@@ -148,6 +204,38 @@ test('holding charm through an actual collision cannot buy friendship by tanking
   until(s,()=>i.state==='recover'&&!i.hitThisPass&&i.charmable,{},10,'retreat earns a clean next pass');
   until(s,()=>i.state==='calm',{charm:true},3,'first guardian listens after safe retreat');
   assert.equal(s.stats.calmed,1);
+});
+
+test('a connected song holds a late recovery; release or leaving resumes it and blocked passes still expire',()=>{
+  const fixture=remaining=>{
+    const s=createGame(),i=s.insects[0],top=s.platforms.find(p=>p.id===i.perchId);
+    Object.assign(i,{state:'recover',phase:i.recoverDuration-remaining,hitThisPass:false,x:i.homeX-140,y:i.homeY,calm:0});
+    Object.assign(s.player,{x:i.x-80,y:top.y-s.player.h,vx:0,vy:0,grounded:true,invulnerable:0});
+    return {s,i};
+  };
+  const late=fixture(.1),latePhase=late.i.phase,lateX=late.i.x,lateY=late.i.y;
+  tick(late.s,{charm:true},.5);
+  assert.equal(late.i.state,'recover');assert.equal(late.i.listening,true);
+  assert.equal(late.i.phase,latePhase,'last 100ms of rest does not expire during an actual song');
+  assert.equal(late.i.x,lateX);assert.equal(late.i.y,lateY,'attending creature does not retreat out of range');
+  assert.ok(late.i.calm>0);
+  until(late.s,()=>late.i.state==='calm',{charm:true},2,'late engagement completes its song');
+  assert.equal(late.s.stats.calmed,1);
+
+  const resumed=fixture(.35),initialPhase=resumed.i.phase;
+  tick(resumed.s,{charm:true},.1);assert.equal(resumed.i.phase,initialPhase);
+  const beforeReleaseX=resumed.i.x,trust=resumed.i.calm;
+  tick(resumed.s,{},.1);
+  assert.ok(resumed.i.phase>initialPhase);assert.ok(resumed.i.x>beforeReleaseX,'release resumes homeward motion');assert.equal(resumed.i.calm,trust);
+  const heldPhase=resumed.i.phase,heldX=resumed.i.x;
+  tick(resumed.s,{charm:true},.1);assert.equal(resumed.i.phase,heldPhase);assert.equal(resumed.i.x,heldX);
+  until(resumed.s,()=>resumed.i.inCharmRange===false,{left:true,charm:true},3,'walking out of song range');
+  assert.equal(resumed.i.listening,false);assert.ok(resumed.i.phase>heldPhase,'range loss resumes remaining rest');
+  tick(resumed.s,{left:true,charm:true},.4);assert.notEqual(resumed.i.state,'recover','holding E out of range does not freeze the window');
+
+  const blocked=fixture(.1);blocked.i.hitThisPass=true;
+  tick(blocked.s,{charm:true},.25);
+  assert.notEqual(blocked.i.state,'recover');assert.equal(blocked.i.calm,0);assert.equal(blocked.i.listening,false,'tanking cannot extend a blocked window');
 });
 
 test('projected arrival cues clean 650ms jumps and friendship across spacing, direction and response delay',()=>{
@@ -252,6 +340,10 @@ test('entire five-chapter route completes using actual inputs and mandatory brid
   tick(s,{left:true},.8);assert.ok(s.player.x<endX-100,'free exploration continues after ending');
   assert.equal(s.stats.playTime,endTime,'completed journey clock stays fixed');
   assert.equal(s.player.energy,100,'restored air remains harmless');
+  const completedRestore=createGame(serializeGame(s));
+  assert.equal(completedRestore.player.x,completedRestore.level.exit.x-90);assert.equal(completedRestore.player.invulnerable,0);
+  assert.equal(completedRestore.stats.samples,20);assert.equal(completedRestore.stats.calmed,21);assert.equal(completedRestore.samples.filter(a=>a.collected).length,4);
+  assert.ok(completedRestore.insects.some(i=>i.state==='calm'&&i.follow&&Math.abs(i.x-completedRestore.player.x)<150),'actual completed campaign restores its already earned follower');
   console.log('Actual-input campaign:',JSON.stringify(result),'total seconds',s.stats.playTime.toFixed(1));
 });
 

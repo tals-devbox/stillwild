@@ -1,0 +1,18 @@
+# Stillwild — fresh visual first look
+
+2026-12-01, public https://tals-devbox.github.io/stillwild/, 1365×900 Chrome headless, fresh isolated context, --mute-audio. Browser closed after the sample. No source, game objects, hidden metadata, stored state, routes, or other reviewers' reports read. Playwright supplied ordinary mouse/keyboard actions; this was agent testing, not human testing.
+
+**Verdict: opening comprehension passes; first insect completion unproven.** Title controls and objective are clear. I climbed the first three platforms without a failed jump. Platforms, insect, and character remain legible against attractive, cohesive forest art; camera showed the next landing. The initial climb felt inviting. The repeated incomplete insect cycle then became frustrating.
+
+**Actual progress:** Chapter 1, first large insect platform. HUD 0/4 samples. Trust reached 32% (15-jar-interact.png onward); no calming completed. Final journal: **0 samples recorded · 0 insects calmed · 0:59 on the trail** (18-journal.png). Rebreather ended at 81 (17-timed.png). Wall play from first start to journal was approximately 17:42:40–17:50:49 UTC; most wall time was paused for image analysis. Gameplay screenshots were captured before pressing Escape; Escape resumed before each action. The journal supplies the only measured active-time figure. Script wait/hold durations are automation inputs, not a claim of human reflex performance.
+
+**Exact stall:** The first insect displayed “watch its feelers,” then “Now it is listening: hold E nearby to hum” (05-climb, 06-insect). A 1.2s E hold did not complete it. Stepping back and waiting produced an explicit clear-of-rush message, but I lost the listening window on approach. Jumping past it was possible (13-sample); a later stationary E hold produced 32% trust (15-jar-interact). Subsequent held E and a timed jump/left/E sequence were touched by a rush and did not raise trust. “That rush touched you…” explains failure, so this is an observed learning stall, not evidence of an impossible mechanic.
+
+**Two actionable concerns; no proven technical blocker:**
+
+- First encounter: make the connection between safe spacing, rush completion, and the listening window easier to read. The text flips among “make room,” “stay clear,” and “hold E”; I could follow individual instructions without mastering the sequence. Consider a persistent phase indicator and a visible safe/soothe range. Validate with a continuous unpaused human trial before drawing timing conclusions from this run.
+- Sample identity: I initially treated small pale mushrooms as possible cultures, then walked through the hanging jar expecting a sample (13-sample, 14-earned) without a gain. The journal later explains amber pods are energy and samples shimmer. Show a recognizable sample illustration or first sample early; label the first amber pod on approach. No specimen pickup was reached, so collection behavior itself remains untested.
+
+Confidence: high for visible instructions, successful climb, counters and art/readability at this viewport; moderate for the discoverability concern; low for encounter timing quality because screenshots/tool latency and pauses interrupt normal play. Sound, touch, other viewports, save persistence, later chapters and full-campaign enjoyment untested. No observed page-error log was produced by the harness, but this was not a network/console audit. An initial exact accessible-button lookup timed out; ordinary coordinate click started the game, so this was a harness issue rather than a user-facing start failure.
+
+Artifacts: artifacts/firstlook/00-title.png through 18-journal.png; harness tools/visual-firstlook.mjs. No game edits.

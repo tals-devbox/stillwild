@@ -2,7 +2,7 @@
 
 Engine frozen on 2026-12-01. Current `src/simulation.js` SHA-256:
 
-`2F37A34F08AD1E87D543556FFA3973D528DFDA8E2722DCD4EE2C3F9CC0942092`
+`38CB9FD8A99FFDA9096E9363F5A087842CDF1BEF59F1A6BB03C59A1506C92198`
 
 The original cue said “jump now” during the final 350 ms of every warning. Cold play exposed opposite failures: a pointblank flyer needed anticipation before attack onset, while a distant moth reached the player after that early jump had descended. Changing the attack label to “stay clear” did not solve the distant approach.
 
@@ -19,6 +19,8 @@ Measured moth jump-start intervals illustrate the difference. Values are seconds
 
 The final cue uses projected contact time, relative horizontal speed, charge limits and whether the body has passed. Lead is 350 ms, with 400 ms for very early flyer contact and 300 ms for the sleeper. Far approaches can therefore request a jump during the attack rather than during its warning. Airborne players receive “stay clear.” Safe refuges beyond the rush extent do not request a jump.
 
-`tests/simulation.test.mjs` verifies 252 controlled trials at each of 120 Hz and 30 Hz: three moving insect types, six spacings from 39–240 px, both directions, and response delays of 0/50/100/150/175/200/250 ms. Every trial uses ordinary input, holds jump for 650 ms, then hums; all avoid contact and befriend the insect. Additional tests cover the sleeper's response range, safe refuges, immediate recovery at a boundary, and the complete fresh input-driven campaign. All ten tests pass at both rates.
+A subsequent visual first look still found an incomplete first friendship despite readable movement and climbing. This was an agent learning stall, not proof of a human timing limit. A clean recovering creature now pauses its retreat and remaining recovery time while actually listening to an in-range held song. Release or range loss resumes the window; hit-blocked passes cannot extend it. This prevents a connection that has already begun from walking away or expiring mid-song, without changing warnings or attacks.
+
+`tests/simulation.test.mjs` verifies 252 controlled trials at each of 120 Hz and 30 Hz: three moving insect types, six spacings from 39–240 px, both directions, and response delays of 0/50/100/150/175/200/250 ms. Every trial uses ordinary input, holds jump for 650 ms, then hums; all avoid contact and befriend the insect. Additional tests cover the sleeper's response range, safe refuges, immediate recovery at a boundary, late song engagement/release/range loss, blocked-pass expiry, depletion and refill retention, completed-save composition without new achievements, and the complete fresh input-driven campaign. All thirteen tests pass at both rates.
 
 This supports the tested grounded encounter conditions and response range. It does not establish success for arbitrary movement during a warning, entering an attack already airborne, a different jump duration, every intermediate spacing, browser frame stalls, or every person's reaction. Visual timing and enjoyment still require browser play; simulation evidence does not substitute for that review.

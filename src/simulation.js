@@ -40,9 +40,26 @@ export function createGame(saved=null) {
     for(const key of Object.keys(s.stats)) s.stats[key]=nonnegative(saved.stats?.[key]);
     s.time=nonnegative(saved.time);
   }
-  const index=valid?clamp(Math.floor(Number(saved.levelIndex)||0),0,LEVELS.length-1):0;
-  enterLevel(s,index,valid?saved.current:null);
-  if(valid&&saved.finished===true) {s.finished=true;s.player.energy=100;message(s,s.level.ending||'Your journey is saved.',10000);}
+  const completed=valid&&saved.finished===true;
+  const savedIndex=valid?clamp(Math.floor(Number(saved.levelIndex)||0),0,LEVELS.length-1):0;
+  const index=completed?LEVELS.length-1:savedIndex;
+  // An inconsistent completed index must not reinterpret another chapter's
+  // identically named specimen/friend IDs as achievements in the final region.
+  const record=completed&&Number(saved.levelIndex)!==index?s.history[LEVELS[index].id]:(valid?saved.current:null);
+  enterLevel(s,index,record);
+  if(completed) {
+    s.finished=true;
+    const p=s.player;
+    Object.assign(p,{x:s.level.exit.x-90,y:s.level.groundY-p.h,vx:0,vy:0,facing:1,grounded:true,invulnerable:0,energy:100});
+    p.groundId=s.platforms.find(platform=>platform.active&&platform.y===s.level.groundY&&p.x+p.w>platform.x&&p.x<platform.x+platform.w)?.id||null;
+    let slot=0;
+    for(const insect of s.insects)if(insect.state==='calm'&&insect.follow) {
+      // Stage only already earned followers for the restored composition.
+      // Reloading creates neither a discovery nor a new following relationship.
+      insect.x=p.x-100-slot++*28;insect.y=p.y+(insect.type==='beetle'?p.h-insect.h:5);insect.followVx=0;insect.dir=p.facing;
+    }
+    message(s,s.level.ending,10000);
+  }
   return s;
 }
 function currentRecord(s) {
@@ -74,7 +91,10 @@ function calmInsect(s,i) {
 }
 function updateInsect(s,i,dt) {
   const p=s.player;
-  i.phase+=dt;
+  const attending=i.state==='recover'&&!i.hitThisPass&&p.charming&&!p.charmStun&&distance(p,i)<PHYSICS.charmRange;
+  // Once a clean recovery actually connects with a song, the creature attends
+  // instead of retreating or expiring the opportunity halfway through it.
+  if(!attending)i.phase+=dt;
   if(i.state==='calm') {
     i.telegraph=0;
     if(i.type==='caterpillar') {i.bridgeProgress=approach(i.bridgeProgress||0,1,dt*0.65);return;}
@@ -130,7 +150,7 @@ function updateInsect(s,i,dt) {
   } else if(i.state==='recover'&&i.phase>(i.recoverDuration||(i.type==='caterpillar'?4.8:3.8))) {
     i.state='wary';i.phase=-0.2;
   }
-  if(i.state!=='attack') {
+  if(i.state!=='attack'&&!i.listening) {
     i.x=approach(i.x,i.homeX-i.w/2,dt*48);
     i.y=approach(i.y,i.homeY,dt*55);
   }

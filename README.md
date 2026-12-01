@@ -4,7 +4,7 @@ An original hand-painted 2D exploration platformer about studying a toxic jungle
 
 **[Play Stillwild](https://tals-devbox.github.io/stillwild/)** · [Source](https://github.com/tals-devbox/stillwild)
 
-Run locally with `node tools/serve.mjs`, then open http://127.0.0.1:4178. No runtime packages or CDN services. Sound begins only when you start; pause or mute it at any time.
+On this Windows development machine, double-click `Play-Local.cmd` to run the local copy. Alternatively run `node tools/serve.mjs`, then open http://127.0.0.1:4178. No runtime packages or CDN services. Sound begins only when you start; pause or mute it at any time.
 
 Move with **A/D** or **arrows**; **Space** jumps (hold for height); hold **E** or **X** to soothe resting insects. Dodge a flare/charge first. **Tab** opens the journal, **Escape** pauses, **M** mutes, **H** keeps controls visible, **F** toggles fullscreen. Progress saves in this browser. Pause includes return to the last rest and save/return to title.
 

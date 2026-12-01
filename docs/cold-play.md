@@ -1,5 +1,7 @@
 # Stillwild independent playtest
 
+**Latest release gate: f08c5a3 FAILED cue readability despite unchanged source hashes. Browser closed; awaiting revised freeze and a fresh complete run.** The earlier completed route below remains qualified runtime attainability evidence.
+
 2026-12-01. **Full campaign reached the rendered ending through ordinary keyboard/UI input.** Final screen:20 living samples, 21 creatures calmed, 0 deaths, 17:06 on the trail. Completed about 17:02 UTC, before the 17:05 target. Completion survived title/reload/Continue. Owned test browser is closed.
 
 **Release qualification:** the application source changed during the run. No response/module hashes, HMR trace, or immutable build freeze was recorded, so exact loaded module versions cannot be reconstructed confidently. This proves the observed runtime path, not an immutable final release. Root owns a stable final simulation run and focused runtime regression.
@@ -58,3 +60,21 @@ Under `artifacts/cold-play/`:
 - `campaign-<zero-based chapter>-sample-<index>.png`: earned samples through later chapters.
 
 `tools/cold-play.mjs` contains the isolated keyboard harness and read-only diagnostic policy. It launches no audible audio. Its syntax check passed; the live session also refined its policy during play. Full save/state evidence is preserved separately from the reusable working trace.
+
+## Frozen candidate rerun — started 17:18 UTC
+
+Root froze runtime and assets at `f08c5a3928b987975f60276b71cca25bba42468f`. A fresh isolated profile started with 0 samples, 0 calms, 0 deaths and 0.10 seconds. Artifacts: `artifacts/cold-play/frozen-f08c5a3-20261201-1718/`.
+
+The current harness records raw and normalized-LF SHA256 for core files, raw SHA256 for every asset, observed local git HEAD and status, and raw/normalized-LF hashes of actual first-party document/script/style response bodies. Initial source hashes are captured before launching Chrome; final hashes and loaded-module coverage will determine integrity. Root's authoritative visible `JUMP NOW` cue, in the final 0.30 seconds of warning, replaces the older post-onset default. E is held only in clean, charmable, in-range recovery. No runtime files or game state are written.
+
+Full ordinary-input campaign is in progress. This fresh run will supersede the earlier live-source qualification only if its complete ending and integrity checks pass.
+
+### f08c5a3 frozen readability gate failed — browser closed
+
+The fresh run earned 1 sample, then the first moth at the left perch (player x4075, roughly210 pixels from its home) failed three correctly recorded visible-cue attempts. `JUMP NOW` appeared at warning phase1.18 of1.45; a650ms jump cleared the initial rush but landed into the late approach. Root independently inspected the trace and confirmed this as a UI timing defect: a uniform pre-onset cue is too early for a far, slower rush, while MAKE ROOM encourages that spacing. This supersedes the initial inference that it was merely a test-policy issue.
+
+Moving closer allowed the pre-onset timing to earn the second sample. The run was then stopped by root, saved through ordinary Save & return to title, and the browser closed. Earned save: 2 samples, 2 calms, 0 deaths,77.375 seconds. `gate-result.json` records readability FAIL; `paused-earned-state.json` and `profile/` preserve progress.
+
+Source integrity passed independently of the failed usability gate: core and assets unchanged, no missing served modules, all five served module normalized-LF hashes matched local source, no page errors. This does not turn the failed readability gate into a pass.
+
+Root is revising the cue to predict contact timing. The harness has been prepared to react once per pass to visible JUMP NOW during either warning or approaching attack, without the old warning-phase cutoff. E remains restricted to clean, charmable, in-range recovery. Left-perch spacing is retained to exercise the failed far-moth case. A new fresh profile will be used after root freezes the revised candidate; no browser is running meanwhile.

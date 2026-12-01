@@ -1,6 +1,6 @@
 # Stillwild — integration contract
 
-New original 2D browser platformer. Work window 1 December 2026 15:32–18:32 UTC. Rootsong stays paused. Personal game, ~15 minute first play; complete route and ending required. Original painted toxic ecology, empathy instead of combat, no copied characters/assets.
+New original 2D browser platformer. Initial work window 1 December 2026 15:32–18:32 UTC; Tal extended it at about17:24UTC by three hours from that message, replacing the original stop with20:24UTC. Rootsong stays paused. Personal game, ~15 minute first play; complete route and ending required. Original painted toxic ecology, empathy instead of combat, no copied characters/assets.
 
 Root owns app/UI/input/deployment/assets integration. Engine agent owns src/simulation.js + src/levels.js + tests/simulation.test.mjs. Renderer agent owns src/renderer.js and its canvas-generated reusable art. Audio agent owns src/audio.js and audio assets/docs. Do not edit another owner's files. ES modules, browser Canvas2D, no runtime CDN/dependencies.
 

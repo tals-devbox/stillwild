@@ -12,13 +12,13 @@ try{
  await page.goto(new URL('render-fixture.html',base).href);
  await page.evaluate(async()=>{
   const [{createGame},{createRenderer}]=await Promise.all([import('./src/simulation.js'),import('./src/renderer.js')]);
-  const assets={};await Promise.all(Object.entries({canopy:'canopy.jpg',marsh:'marsh.jpg',chasm:'chasm.jpg',crown:'crown.jpg',flora:'flora.png',insects:'insect-atlas-clean.png',ledge:'ledge.png'}).map(async([k,v])=>{const i=new Image();i.src='./assets/'+v;await i.decode();assets[k]=i;}));
+  const assets={};await Promise.all(Object.entries({canopy:'canopy.jpg',marsh:'marsh.jpg',chasm:'chasm.jpg',crown:'crown.jpg',flora:'flora.png',insects:'insect-atlas-clean.png',ledge:'ledge.png',heroCore:'hero-core.png',heroLimbs:'hero-limbs.png',heartwood:'heartbloom.png'}).map(async([k,v])=>{const i=new Image();i.src='./assets/'+v;await i.decode();assets[k]=i;}));
   const renderer=createRenderer(document.getElementById('world'),assets);
   window.fixture={createGame,renderer,state:null};
   window.drawFixture=(levelIndex,bridgeX=null)=>{
    const f=window.fixture,s=f.createGame({version:1,levelIndex,current:{samples:[],calmed:bridgeX===null?[]:['sleeper'],pickups:[]}});
    const sample=s.samples[0],platform=s.platforms.find(p=>p.id===sample.route.at(-1).platformId);
-   Object.assign(s.player,{x:bridgeX??platform.x+55,y:(bridgeX===null?platform.y:1068)-62,grounded:true,groundId:bridgeX===null?platform.id:'sleeper-bridge',facing:1,vx:0,vy:0,anim:1.1});
+   Object.assign(s.player,{x:bridgeX??platform.x+55,y:(bridgeX===null?platform.y:1068)-62,grounded:true,groundId:bridgeX===null?platform.id:'sleeper-bridge',facing:1,vx:0,vy:0,anim:1.1,invulnerable:0});
    s.time=40;s.reducedMotion=false;f.state=s;for(let n=0;n<100;n++){s.time+=1/60;f.renderer.render(s,1/60);}return {level:s.level.name,x:s.player.x,feet:s.player.y+s.player.h,camera:{...f.renderer.camera}};
   };
  });
@@ -34,6 +34,14 @@ try{
   f.renderer.render(s,1/60);return {before,after:s.player.x,deaths:s.stats.deaths,contacts};
  });
  assert.ok(crossing.after>6370);assert.equal(crossing.deaths,0);assert.ok(crossing.contacts.filter(p=>p.x>5050&&p.x<6200).every(p=>p.ground==='sleeper-bridge'&&p.feet===1068));
- await page.screenshot({path:dir+'/bridge-walk.png'});assert.deepEqual(errors,[]);
- const receipt={scope:'Renderer fixtures and focused physics crossing of an already-earned bridge; not fresh campaign evidence',base,results,crossing,errors};await fs.writeFile(dir+'/visual-check.json',JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));
+ await page.screenshot({path:dir+'/bridge-walk.png'});
+ const ending=await page.evaluate(()=>{
+  const f=window.fixture,s=f.createGame({version:1,levelIndex:4,current:{samples:[],calmed:[],pickups:[]}});
+  Object.assign(s.player,{x:s.level.exit.x-100,y:s.level.groundY-s.player.h,grounded:true,vx:0,vy:0,invulnerable:0});s.time=50;f.state=s;
+  for(let n=0;n<100;n++){s.time+=1/60;f.renderer.render(s,1/60);}return {location:s.level.name,playerX:s.player.x,rootX:s.level.exit.x};
+ });
+ await page.screenshot({path:dir+'/heartbloom-dormant.png'});
+ await page.evaluate(()=>{const f=window.fixture;f.state.finished=true;for(let n=0;n<110;n++)f.renderer.render(f.state,1/60);});
+ await page.screenshot({path:dir+'/heartbloom-restored.png'});assert.deepEqual(errors,[]);
+ const receipt={scope:'Renderer fixtures, dormant/restored finale and focused physics crossing of an already-earned bridge; not fresh campaign evidence',base,results,crossing,ending,errors};await fs.writeFile(dir+'/visual-check.json',JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));
 }finally{await browser.close();}
