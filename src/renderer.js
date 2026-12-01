@@ -61,6 +61,9 @@ function paintScenery(index,layer) {
 export function createRenderer(canvas, assets={}) {
   const ctx=canvas.getContext('2d',{alpha:false});
   const paintedHero=createPaintedHero(assets);
+  let footContact=null;
+  const footMotes=[];
+  let completedHeroSource=null,completedHeroView=null;
   const systemReduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
   let reduced=systemReduced;
   const camera={x:0,y:0,zoom:1};
@@ -352,7 +355,35 @@ export function createRenderer(canvas, assets={}) {
     if((it.calm||0)>0&&!calm){ctx.strokeStyle=pal.gold;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,w*.75,Math.PI*.75,Math.PI*.75+Math.PI*1.5*it.calm);ctx.stroke();}
   }
   function limb(pts,width,color){line(ctx,pts,'#183637',width+1.7);line(ctx,pts,color,width);}
-  function drawHero(player,pal){if(paintedHero.draw(ctx,player,time,reduced)){drawHeroCharm(player,pal);return;}drawNativeHero(player,pal);}
+  function drawHero(player,pal,dt,finished=false){
+    if(finished){
+      if(completedHeroSource!==player){completedHeroSource=player;completedHeroView={};}
+      Object.assign(completedHeroView,player,{invulnerable:0});player=completedHeroView;
+    }
+    if(paintedHero.draw(ctx,player,time,reduced,dt)){drawHeroCharm(player,pal);return;}drawNativeHero(player,pal);
+  }
+  function drawFootContact(p,pal,reset=false){
+    const pose=getHeroPose(p,time),facing=p.facing<0?-1:1;
+    if(reduced)footMotes.length=0;
+    const previous=footContact,elapsed=previous?time-previous.time:0;
+    const discontinuity=reset||!previous||previous.player!==p||elapsed<0||Math.hypot(p.x-previous.x,p.y-previous.y)>180;
+    const emit=(localX,count,strength)=>{
+      if(reduced)return;
+      for(let j=0;j<count;j++)footMotes.push({x:p.x+p.w/2+localX*facing,y:p.y+p.h-1,vx:(j-(count-1)/2)*11-(p.vx||0)*.025,vy:-strength*(.7+j%2*.25),life:.34,age:0,size:1.1+j%2*.5});
+      if(footMotes.length>24)footMotes.splice(0,footMotes.length-24);
+    };
+    if(discontinuity)footMotes.length=0;
+    else if(p.grounded){
+      if(!previous.grounded&&previous.vy>180){emit(-6,3,30);emit(7,3,30);}
+      else if(previous.grounded&&Math.abs(p.vx||0)>110){
+        for(const side of ['far','near'])if(pose.legs[side].stance&&!previous[side])emit(pose.legs[side].end.x,2,19);
+      }
+    }
+    const step=discontinuity?0:clamp(elapsed,0,.05);
+    for(let j=footMotes.length-1;j>=0;j--){const q=footMotes[j];q.age+=step;if(q.age>=q.life){footMotes.splice(j,1);continue;}q.x+=q.vx*step;q.y+=q.vy*step;q.vy+=66*step;ctx.globalAlpha=(1-q.age/q.life)*.34;ellipse(ctx,q.x,q.y,q.size,q.size*.65,pal.light);}
+    ctx.globalAlpha=1;
+    footContact={player:p,time,x:p.x,y:p.y,vy:p.vy||0,grounded:!!p.grounded,far:pose.legs.far.stance,near:pose.legs.near.stance};
+  }
   function drawNativeHero(player,pal) {
     const p=player,x=p.x+p.w/2,y=p.y+p.h,dir=p.facing<0?-1:1,speed=Math.abs(p.vx||0),pose=getHeroPose(p,time,{far:3,near:3}),{running,swing,bob}=pose,far=pose.legs.far,near=pose.legs.near;
     ctx.save();ctx.translate(x,y);ctx.scale(dir,1);if(p.invulnerable&&Math.sin(time*32)>0)ctx.globalAlpha=.6;
@@ -413,7 +444,7 @@ export function createRenderer(canvas, assets={}) {
     if(sceneFade>0&&prevPlate){drawPlate(prevPlate,sceneFade);sceneFade=Math.max(0,sceneFade-dt*.7);}
     // A thin near grove integrates painted plates with the physical playable world.
     sceneryLayer(index,1,.22,plate?.12:.65);drawAtmosphere(pal,index);
-    if(state.titleMode){drawAtmosphere(pal,index,true);ctx.drawImage(finish,0,0,viewW,viewH);return;}
+    if(state.titleMode){footContact=null;footMotes.length=0;drawAtmosphere(pal,index,true);ctx.drawImage(finish,0,0,viewW,viewH);return;}
     ctx.save();ctx.translate(-camera.x,-camera.y);
     const left=camera.x-150,right=camera.x+viewW+150,top=camera.y-200,bottom=camera.y+viewH+250;
     const visible=o=>o.x+(o.w||100)>left&&o.x<right&&o.y+(o.h||200)>top&&o.y<bottom;
@@ -432,12 +463,13 @@ export function createRenderer(canvas, assets={}) {
     for(const e of state.energyPickups||[])if(!e.collected&&visible(e)){let yy=e.y+Math.sin(time*2+e.x)*3;glow(e.x,yy,40,pal.light,.15);fungus(ctx,e.x,yy+12,23,28,pal.light,pal.moss,12);}
     for(const it of state.insects||[])if(visible(it)||(it.bridge&&visible(it.bridge)))drawInsect(it,pal);
     drawGuardianCue(state);
-    drawHero(state.finished?{...p,invulnerable:0}:p,pal);
+    drawFootContact(p,pal,changed);
+    drawHero(p,pal,dt,!!state.finished);
     for(const q of state.particles||[]){let life=q.life??1;ctx.globalAlpha=clamp(life,0,1);ellipse(ctx,q.x,q.y,q.size||2,(q.size||2)*.7,q.color||pal.gold,q.angle||0);}ctx.globalAlpha=1;
     ctx.restore();
     // Foreground is a low peripheral frame, never an opaque obstacle mask.
     drawForeground(index,!!plate);drawAtmosphere(pal,index,true);
     ctx.drawImage(finish,0,0,viewW,viewH);
   }
-  return {render,resize,camera,destroy(){scenery.clear();platformArt.clear();}};
+  return {render,resize,camera,destroy(){scenery.clear();platformArt.clear();footMotes.length=0;footContact=null;completedHeroSource=null;completedHeroView=null;}};
 }

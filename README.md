@@ -12,6 +12,8 @@ Move with **A/D** or **arrows**; **Space** jumps (hold for height); hold **E**, 
 
 ## Development
 
+The 1.0.1 [motion update](docs/motion-update.md) improves the explorer's arm anatomy, stride cadence, airborne poses, turns, landings and charm transitions.
+
 `node --test tests/*.test.mjs` runs fast simulation and music tests. `node tools/build.mjs` creates a static distribution under dist/. Authored asset/technical provenance is in docs/. Browser checks use optional local Playwright tooling, never a runtime dependency.
 
 Explore the Breathing Canopy, Glassfen, Sleeping Span, Copper Crown and First Clearing. Gather 20 living cultures, befriend the creatures guarding them, and restore the Heartbloom's root filter. Friends follow your song; a giant sleeper makes a bridge across the ravine. Four original instrumental tracks accompany the journey, with local synthesized ambience and gameplay sounds. Each collected culture adds its own original observation to the field journal.

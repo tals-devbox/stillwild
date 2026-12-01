@@ -229,4 +229,4 @@ function frame(now){
 }
 refreshTitle();updateSettings();(saved?$('continue'):$('begin')).focus({preventScroll:true});requestAnimationFrame(frame);
 // Read-only observation surface for input-driven QA. It has no position/progression setters.
-window.__stillwild={snapshot:()=>JSON.parse(JSON.stringify({mode,levelIndex:state.levelIndex,level:state.level,player:state.player,platforms:state.platforms,samples:state.samples,insects:state.insects,stats:state.stats,finished:state.finished,checkpoint:state.checkpoint,objective:getObjective(state),saveUnavailable:!!state.saveUnavailable})),version:'1.0.0'};
+window.__stillwild={snapshot:()=>JSON.parse(JSON.stringify({mode,levelIndex:state.levelIndex,level:state.level,player:state.player,platforms:state.platforms,samples:state.samples,insects:state.insects,stats:state.stats,finished:state.finished,checkpoint:state.checkpoint,objective:getObjective(state),saveUnavailable:!!state.saveUnavailable})),version:'1.0.1'};

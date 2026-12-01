@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {solveTwoBone, facePoint, sourceFootDrop, getHeroPose,createPaintedHero,advanceRestoration,guardianCue,summitPreview} from '../src/paint.js';
+import {solveTwoBone, facePoint, sourceFootDrop, getHeroPose,createPaintedHero,advanceRestoration,guardianCue,summitPreview,createHeroMotion,GAIT_PHASE_FACTOR,solveArm} from '../src/paint.js';
 
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
@@ -64,7 +64,7 @@ test('late-session acceleration and facing do not reset the gait phase',()=>{
   close(a.phase,b.phase);close(a.phase,c.phase);
   assert.ok(dist(a.legs.near.end,b.legs.near.end)<1);
   const next=getHeroPose({...p,anim:p.anim+1/120*180/55},10000+1/120);
-  close(next.phase-a.phase,1/120*180/55*3.1);
+  close(next.phase-a.phase,1/120*180/55*GAIT_PHASE_FACTOR);
 });
 
 test('a full-speed stance foot stays planted in world space',()=>{
@@ -108,4 +108,46 @@ test('downward preview is bounded, edge-directed and only for a collected summit
   close(summitPreview({...state,samples:[{collected:false,route:[{platformId:'summit'}]}]}),0);
   close(summitPreview({...state,platforms:[{...state.platforms[0],kind:'leaf'},state.platforms[1]]}),0);
   close(summitPreview(state,true),0);close(summitPreview({...state,reducedMotion:true}),0);assert.equal(JSON.stringify(state),before);
+});
+
+test('both bent arms counter-swing and the air pose responds to vertical velocity',()=>{
+  const p={vx:320,vy:0,grounded:true,facing:1};
+  const a=getHeroPose({...p,anim:Math.PI/2/GAIT_PHASE_FACTOR},2),b=getHeroPose({...p,anim:Math.PI*1.5/GAIT_PHASE_FACTOR},2);
+  assert.ok(a.arms.far.end.x>b.arms.far.end.x);assert.ok(a.arms.near.end.x<b.arms.near.end.x);
+  const up=getHeroPose({...p,grounded:false,vy:-650},2),down=getHeroPose({...p,grounded:false,vy:700},2);
+  for(const side of ['far','near'])assert.ok(up.legs[side].end.y<down.legs[side].end.y-4);
+});
+
+test('temporal turns wait for braking; landing compresses then settles with feet planted',()=>{
+  const motion=createHeroMotion(),drop={far:3.5,near:3.5},p={x:0,y:0,w:30,h:62,vx:300,vy:0,grounded:true,facing:1,anim:0};
+  motion.update(p,0,drop);
+  p.facing=-1;assert.equal(motion.update(p,.016,drop).renderFacing,1);
+  p.vx=40;assert.equal(motion.update(p,.032,drop).renderFacing,-1);
+  Object.assign(p,{vx:0,grounded:false,vy:650});motion.update(p,.05,drop);
+  Object.assign(p,{grounded:true,vy:0});let landed=motion.update(p,.066,drop);assert.ok(landed.compression>1);
+  for(const side of ['far','near'])close(landed.legs[side].end.y+3.5,0);
+  const paused=motion.update(p,.066,drop);close(paused.compression,landed.compression);
+  for(let i=0;i<40;i++)landed=motion.update(p,.08+i/60,drop);
+  assert.ok(landed.compression<.01);
+  Object.assign(p,{grounded:false,vy:650});motion.update(p,2,drop);Object.assign(p,{grounded:true,vy:0});assert.ok(motion.update(p,2.016,drop).compression>1);
+  close(motion.update({...p},2.032,drop).compression,0);
+  close(motion.update(p,0,drop).compression,0);
+});
+
+test('temporal swing, charm and landing keep bone lengths and do not mutate gameplay',()=>{
+  const motion=createHeroMotion(),drop={far:3.5,near:3.5};
+  const p={};for(let i=0;i<160;i++){
+    Object.assign(p,{x:i*.5,y:0,w:30,h:62,vx:i<60?240:0,vy:i>=60&&i<90?-400:i>=90&&i<110?500:0,grounded:i<60||i>=110,facing:1,anim:i*.035,charming:i>=130});
+    const before=JSON.stringify(p),pose=motion.update(p,i/60,drop);
+    for(const side of ['far','near']){close(dist(pose.legs[side].root,pose.legs[side].joint),14);close(dist(pose.legs[side].joint,pose.legs[side].end),16);close(dist(pose.arms[side].root,pose.arms[side].joint),12);close(dist(pose.arms[side].joint,pose.arms[side].end),10.5);}
+    assert.equal(JSON.stringify(p),before);
+  }
+});
+
+test('elbows choose the rearward branch across gait, charm and air poses',()=>{
+  const review=solveArm({x:6,y:-45},{x:-1,y:-28});assert.ok(review.joint.x<-1);
+  for(const mode of [{grounded:true},{grounded:true,charming:true},{grounded:false,vy:-600},{grounded:false,vy:600}])for(let i=0;i<40;i++){
+    const pose=getHeroPose({vx:320,vy:0,facing:1,anim:i*.11,...mode},i/30);
+    for(const side of ['far','near']){const arm=pose.arms[side],other=solveTwoBone(arm.root,arm.end,12,10.5,{x:arm.root.x+1000,y:arm.end.y});assert.ok(arm.joint.x<=other.joint.x+1e-7);}
+  }
 });

@@ -1,4 +1,8 @@
-# Release verification — Stillwild 1.0
+# Release verification — Stillwild
+
+**Motion update 1.0.1:** see the [explorer motion changes and scoped verification](motion-update.md). Its presentation changes have 39 passing fast checks and separate actual-input rendered evidence. The complete frozen browser campaign below belongs to 1.0.0; physics, levels and progression remain unchanged.
+
+## Complete campaign baseline — 1.0.0
 
 Frozen runtime: `0f2b622ff5dafa33c2f010ba9561dd7f65f8b9f0`. This is a complete short personal-play game. Approximately fifteen minutes is the design target, not a measured human-duration guarantee.
 
