@@ -2,7 +2,7 @@
 import {createRequire} from 'node:module';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import readline from 'node:readline';
@@ -12,7 +12,7 @@ const opt=(key,fallback)=>{const n=process.argv.indexOf(key);return n<0?fallback
 const runId=opt('--run','frozen-'+new Date().toISOString().replace(/[:.]/g,'-'));
 if(!/^[A-Za-z0-9_-]+$/.test(runId))throw Error('Invalid run name');
 const dir=path.join(root,'artifacts','cold-play',runId),declaredCommit=opt('--commit','f08c5a3');
-const coreFiles=['index.html','style.css','package.json','tools/serve.mjs','src/main.js','src/renderer.js','src/paint.js','src/simulation.js','src/levels.js','src/audio.js'];
+const coreFiles=['index.html','style.css','package.json','tools/serve.mjs','src/main.js','src/renderer.js','src/paint.js','src/field-notes.js','src/simulation.js','src/levels.js','src/audio.js'];
 await fs.mkdir(dir,{recursive:true});
 const json=(name,value)=>fs.writeFile(path.join(dir,name),JSON.stringify(value,null,2));
 const sha=b=>createHash('sha256').update(b).digest('hex').toUpperCase();
@@ -24,6 +24,7 @@ async function hashes(){
   return{utc:new Date().toISOString(),declaredCommit,gitHead,runtimeStatus,coreFiles,files:Object.fromEntries(entries),harnessSHA256:sha(await fs.readFile(fileURLToPath(import.meta.url)))};
 }
 const startManifest=await hashes();await json('manifest-start.json',startManifest);
+const {FIELD_NOTES}=await import(pathToFileURL(path.join(root,'src','field-notes.js')).href);
 const context=await chromium.launchPersistentContext(path.join(dir,'profile'),{executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--mute-audio'],viewport:{width:1440,height:900}});
 const page=context.pages()[0]||await context.newPage(),log=[],network=[],networkTasks=[],pageErrors=[],navigations=[];
 page.on('pageerror',e=>pageErrors.push({utc:new Date().toISOString(),error:String(e)}));
@@ -38,10 +39,30 @@ const text=()=>page.locator('body').innerText();
 async function play(){if((await read())?.mode==='journal')await page.keyboard.press('Escape');if((await read())?.mode==='paused')await page.keyboard.press('Escape');}
 async function pause(){if((await read())?.mode==='playing')await page.keyboard.press('Escape');}
 async function keys(pressed,ms){const before=await read();for(const k of pressed)await page.keyboard.down(k);await page.waitForTimeout(ms);for(const k of pressed)await page.keyboard.up(k);log.push({type:'keys',pressed,ms,before,after:await read()});}
-async function toX(x,jump=false){
-  await play();const before=await read(),start=Date.now();let held=null;if(jump)await page.keyboard.down('Space');
-  while(Date.now()-start<6000){const s=await read(),dx=x-s.p.x,key=Math.abs(dx)<7?null:dx>0?'ArrowRight':'ArrowLeft';if(key!==held){if(held)await page.keyboard.up(held);if(key)await page.keyboard.down(key);held=key;}if(Date.now()-start>550&&jump){await page.keyboard.up('Space');jump=false;}if(Math.abs(dx)<7&&Date.now()-start>950&&s.p.grounded)break;await page.waitForTimeout(35);}
-  if(held)await page.keyboard.up(held);await page.keyboard.up('Space');log.push({type:'toX',x,before,after:await read(),ms:Date.now()-start});
+async function toX(x,jump=false,platformId=null){
+  await play();const before=await read(),start=Date.now(),requestedJump=jump;let held=null,failure=null,sawAirborne=false,landed=false;
+  try{
+    if(jump)await page.keyboard.down('Space');
+    while(Date.now()-start<6000){
+      const s=await read(),dx=x-s.p.x,elapsed=Date.now()-start;
+      if(s.stats.deaths!==before.stats.deaths)throw Error('Unexpected return during movement to '+x);
+      if(requestedJump&&!s.p.grounded)sawAirborne=true;
+      if(requestedJump&&sawAirborne&&s.p.grounded){landed=true;if(platformId&&s.p.groundId!==platformId)throw Error('Landing mismatch: expected '+platformId+', got '+s.p.groundId);}
+      if(platformId&&!requestedJump&&s.p.grounded&&s.p.groundId!==platformId)throw Error('Walk left intended platform '+platformId);
+      if(requestedJump&&!sawAirborne&&elapsed>550)throw Error('Jump did not launch');
+      const projectedError=dx-s.p.vx*.15;
+      const key=Math.abs(projectedError)<8?null:projectedError>0?'ArrowRight':'ArrowLeft';
+      if(key!==held){if(held)await page.keyboard.up(held);if(key)await page.keyboard.down(key);held=key;}
+      if(elapsed>550&&jump){await page.keyboard.up('Space');jump=false;}
+      if(Math.abs(dx)<20&&Math.abs(s.p.vx)<45&&elapsed>150&&s.p.grounded&&(!requestedJump||landed))break;
+      await page.waitForTimeout(35);
+    }
+  }catch(error){failure=error;}
+  finally{if(held)await page.keyboard.up(held);await page.keyboard.up('Space');}
+  if(!failure)await page.waitForTimeout(100);
+  const after=await read();log.push({type:'toX',x,platformId,before,after,ms:Date.now()-start,error:failure&&String(failure)});
+  if(!failure&&(Math.abs(after.p.x-x)>55||platformId&&after.p.groundId!==platformId))failure=Error('Movement/landing target not established: '+x+' / '+platformId);
+  if(failure){await pause();await flush();throw failure;}
 }
 async function tame(id,limit=22000){
   const nav=await read(),ni=nav.insects.find(i=>i.id===id),g=nav.platforms.find(p=>p.id===ni.perchId);if(ni.state!=='calm'&&g&&nav.p.groundId===g.id)await toX(g.x+65);
@@ -57,8 +78,24 @@ async function tame(id,limit=22000){
   }
   await page.keyboard.up('Space');await page.keyboard.up('e');const after=await read();log.push({type:'tame',id,before,after,trace,ms:Date.now()-start,policy:'visible JUMP NOW once per pass, during warning or attack;650ms jump;E clean charmable in-range recovery'});return{insect:after.insects.find(i=>i.id===id),stats:after.stats,p:after.p};
 }
-async function hopTo(p){const s=await read(),g=s.platforms.find(x=>x.id===s.p.groundId),dx=p.x-s.p.x;if(g&&Math.abs(dx)>165){const pre=Math.max(g.x+35,Math.min(g.x+g.w-65,p.x-Math.sign(dx)*155));if(Math.abs(pre-s.p.x)>20)await toX(pre);}await toX(p.x,true);return(await read()).p.groundId===p.platformId;}
-async function ascend(sample){for(let n=0;n<28;n++){const s=await read(),at=sample.route.findIndex(p=>p.platformId===s.p.groundId);if(at===sample.route.length-1)return;const target=sample.route[Math.max(0,at+1)];if(at<0)await toX(target.x);await hopTo(target);}throw Error('Ascent stalled '+sample.id);}
+async function hopTo(p){const s=await read(),g=s.platforms.find(x=>x.id===s.p.groundId),dx=p.x-s.p.x;if(g&&!p.platformId.startsWith('crossing-')&&Math.abs(dx)>165){const pre=Math.max(g.x+35,Math.min(g.x+g.w-65,p.x-Math.sign(dx)*155));if(Math.abs(pre-s.p.x)>20)await toX(pre,false,g.id);}await toX(p.x,true,p.platformId);return true;}
+async function descendToSoil(){
+  await play();const before=await read(),start=Date.now();let after=before;
+  try{await page.keyboard.down('ArrowDown');while(Date.now()-start<5000){after=await read();if(after.stats.deaths!==before.stats.deaths)throw Error('Unexpected return while descending');if(after.p.grounded&&after.p.groundId?.startsWith('soil'))break;await page.waitForTimeout(35);}}
+  finally{await page.keyboard.up('ArrowDown');}
+  await page.waitForTimeout(120);after=await read();log.push({type:'ordinary-down-descent',before,after});
+  if(!after.p.grounded||!after.p.groundId?.startsWith('soil')){await pause();throw Error('Soil elevation not established before crossing');}
+}
+async function traverse(c){
+  let s=await read();if(s.p.x>=c.b&&s.p.grounded)return;
+  const at=c.route.findIndex(p=>p.platformId===s.p.groundId);
+  if(at<0){await toX(c.approachX);await globalThis.descendToSoil();}
+  for(let n=Math.max(0,at+1);n<c.route.length;n++)await hopTo(c.route[n]);
+  await toX(c.b+160);s=await read();
+  if(!s.p.grounded||s.p.x<c.b||!s.p.groundId?.startsWith('soil'))throw Error('Crossing soil exit not established '+c.id);
+  log.push({type:'crossing-complete',id:c.id,snapshot:s});await flush();
+}
+async function ascend(sample){for(let n=0;n<sample.route.length+2;n++){const s=await read(),at=sample.route.findIndex(p=>p.platformId===s.p.groundId);if(at===sample.route.length-1)return;const target=sample.route[Math.max(0,at+1)];if(at<0){if(s.crossings.some(c=>c.b>s.p.x&&c.a<target.x))throw Error('Uncleared crossing before ascent');await toX(target.x);}await hopTo(target);}throw Error('Ascent not established '+sample.id);}
 async function sleeperBefore(targetX){
   let s=await read(),i=s.insects.find(x=>x.id==='sleeper');if(!i||s.p.x>=i.bridge.x+i.bridge.w||targetX<i.bridge.x)return;
   if(i.state!=='calm'){
@@ -74,10 +111,35 @@ async function sleeperBefore(targetX){
   await toX(i.bridge.x-50);await toX(i.bridge.x+200,true);await toX(i.bridge.x+i.bridge.w/2);s=await read();if(s.p.groundId!=='sleeper-bridge')throw Error('Sleeper bridge landing not established');log.push({type:'bridge-crossing',snapshot:s});await shot('sleeper-crossed-on-back');await toX(i.bridge.x+i.bridge.w+180);
 }
 async function collectNext(){
-  let s=await read();const sample=s.samples.find(x=>!x.collected);if(!sample)return null;const x0=sample.route[0].x;await sleeperBefore(x0);s=await read();for(const c of s.crossings.filter(c=>c.b>s.p.x&&c.a<x0)){await toX(c.approachX);for(const p of c.route)await hopTo(p);}
+  let s=await read();const sample=s.samples.find(x=>!x.collected);if(!sample)return null;const x0=sample.route[0].x;await sleeperBefore(x0);s=await read();for(const c of s.crossings.filter(c=>c.b>s.p.x&&c.a<x0))await traverse(c);
   await ascend(sample);const t=await tame(sample.guardId);if(t.insect.state!=='calm'){await pause();await shot('failed-guardian-'+s.levelIndex+'-'+sample.id);throw Error('Guardian not calmed '+sample.guardId);}await toX(sample.x);s=await read();const ok=s.samples.find(x=>x.id===sample.id).collected;await shot('campaign-'+s.levelIndex+'-'+sample.id);await pause();await flush();console.log(JSON.stringify({progress:true,level:s.levelIndex,sample:sample.id,collected:ok,stats:s.stats}));if(!ok)throw Error('Sample not earned '+sample.id);return ok;
 }
-async function advance(){let s=await read();for(const c of s.crossings.filter(c=>c.b>s.p.x&&c.a<s.exit.x)){await toX(c.approachX);for(const p of c.route)await hopTo(p);}await toX(s.exit.x+20);await shot('campaign-'+s.levelIndex+'-exit');await page.keyboard.press('e');await page.waitForTimeout(1300);await shot('campaign-region-'+(s.levelIndex+1));await pause();s=await read();console.log(JSON.stringify({transition:true,level:s.levelIndex,finished:s.finished,stats:s.stats,text:await text()}));}
+async function verifyJournal(){
+  const before=await read(),chapterId='chapter-'+(before.levelIndex+1),checks=[];
+  if(before.samples.length!==4||before.samples.some(s=>!s.collected))throw Error('Journal QA requires four genuinely earned cultures');
+  await pause();await page.getByRole('button',{name:'Field journal',exact:true}).click();
+  if((await read()).mode!=='journal')throw Error('Journal UI did not open');
+  await shot('journal-'+chapterId+'-top');
+  const normalize=s=>s.replace(/\s+/g,' ').trim();
+  for(const sample of before.samples){
+    const expected=FIELD_NOTES[chapterId+'/'+sample.id];
+    if(!expected||expected.name!==sample.name)throw Error('Expected journal mapping missing '+chapterId+'/'+sample.id);
+    const heading=page.getByRole('heading',{level:3,name:expected.name,exact:true}),entry=heading.locator('..');
+    await entry.scrollIntoViewIfNeeded();
+    const actual={name:await heading.innerText(),description:await entry.locator('p').innerText()};
+    const pass=normalize(actual.name)===normalize(expected.name)&&normalize(actual.description)===normalize(expected.description);
+    checks.push({sampleId:sample.id,expected,actual,pass,visible:await entry.isVisible(),box:await entry.boundingBox()});
+  }
+  await shot('journal-'+chapterId+'-bottom');
+  const result={utc:new Date().toISOString(),chapterId,fieldNotesNormalizedLF:startManifest.files['src/field-notes.js'].normalizedLF,checks,pass:checks.length===4&&checks.every(x=>x.pass&&x.visible)};
+  await json('journal-'+chapterId+'.json',result);log.push({type:'earned-journal-ui',...result});await flush();
+  if(!result.pass)throw Error('Earned journal text mismatch '+chapterId);
+  await page.locator('#journal-back').click();
+  if((await read()).mode==='journal')throw Error('Journal UI did not close');
+  console.log(JSON.stringify({journal:true,chapterId,verified:checks.length,pass:result.pass}));
+  return result;
+}
+async function advance(){let s=await read();for(const c of s.crossings.filter(c=>c.b>s.p.x&&c.a<s.exit.x))await traverse(c);await toX(s.exit.x+20);await shot('campaign-'+s.levelIndex+'-exit');await page.keyboard.press('e');await page.waitForTimeout(1300);await shot('campaign-region-'+(s.levelIndex+1));await pause();s=await read();console.log(JSON.stringify({transition:true,level:s.levelIndex,finished:s.finished,stats:s.stats,text:await text()}));}
 async function shot(name){await page.screenshot({path:path.join(dir,name+'.png')});}
 async function flush(){await json('input-log.json',log);await json('network-modules.json',network);await json('page-errors.json',pageErrors);}
 async function integrity(){
@@ -87,10 +149,10 @@ async function integrity(){
 }
 async function campaign(){
   if(await page.getByRole('button',{name:/Begin the journey/}).count())await page.getByRole('button',{name:/Begin the journey/}).click();const initial=await read();await json('initial-state.json',initial);if(initial.levelIndex!==0||initial.stats.samples||initial.stats.calmed||initial.stats.deaths)throw Error('Fresh zero-progress campaign required');
-  for(let level=0;level<5;level++){if((await read()).levelIndex!==level)throw Error('Unexpected chapter');for(let n=0;n<4;n++)await collectNext();await advance();}
+  for(let level=0;level<5;level++){if((await read()).levelIndex!==level)throw Error('Unexpected chapter');for(let n=0;n<4;n++)await collectNext();await verifyJournal();await advance();}
   const final=await read();if(!final.finished||final.mode!=='ending'||final.stats.samples!==20||final.stats.calmed!==21)throw Error('Full ending contract unmet');await shot('full-campaign-ending');await json('final-state.json',final);await json('full-campaign-input-log.json',log);return{mode:final.mode,finished:final.finished,stats:final.stats,integrity:await integrity()};
 }
-Object.assign(globalThis,{hopTo,ascend,collectNext,advance,sleeperBefore,campaign});
+Object.assign(globalThis,{hopTo,ascend,collectNext,verifyJournal,advance,sleeperBefore,campaign,descendToSoil});
 console.log(JSON.stringify({ready:true,runId,dir,git:startManifest.gitHead,text:await text()}));
 const rl=readline.createInterface({input:process.stdin});let closed=false;
 async function close(){if(closed)return;closed=true;try{await integrity();}catch(error){await json('integrity-error.json',{utc:new Date().toISOString(),error:String(error)});}finally{await context.close();rl.close();process.stdin.pause();}}

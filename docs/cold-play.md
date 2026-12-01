@@ -1,6 +1,6 @@
 # Stillwild independent playtest
 
-**Latest release gate: f08c5a3 FAILED cue readability despite unchanged source hashes. Browser closed; awaiting revised freeze and a fresh complete run.** The earlier completed route below remains qualified runtime attainability evidence.
+**Latest run: 30f0630 stopped for a navigation-harness failure; the crossing controller was repaired and validated, and the browser is closed. Fresh whole-content acceptance is pending.** The older f08c5a3 cue-readability failure and earlier completed route remain preserved below with their qualifications.
 
 2026-12-01. **Full campaign reached the rendered ending through ordinary keyboard/UI input.** Final screen:20 living samples, 21 creatures calmed, 0 deaths, 17:06 on the trail. Completed about 17:02 UTC, before the 17:05 target. Completion survived title/reload/Continue. Owned test browser is closed.
 
@@ -78,3 +78,23 @@ Moving closer allowed the pre-onset timing to earn the second sample. The run wa
 Source integrity passed independently of the failed usability gate: core and assets unchanged, no missing served modules, all five served module normalized-LF hashes matched local source, no page errors. This does not turn the failed readability gate into a pass.
 
 Root is revising the cue to predict contact timing. The harness has been prepared to react once per pass to visible JUMP NOW during either warning or approaching attack, without the old warning-phase cutoff. E remains restricted to clean, charmable, in-range recovery. Left-perch spacing is retained to exercise the failed far-moth case. A new fresh profile will be used after root freezes the revised candidate; no browser is running meanwhile.
+
+## 30f0630 run — navigation harness failure, repaired crossing
+
+The fresh candidate began at 18:16:44 UTC with 0 samples, 0 calms, 0 returns and 0.083 seconds; source HEAD was `30f0630f899d30b6ab7d2a477ff4525508799987`. The first two cultures and guardians were earned. The first moth was already in a clean rest after the climb, so its successful collection did not independently exercise the revised jump cue.
+
+The navigation helper then missed crossing 1 and continued toward an unreachable next branch. Its old retry loop repeatedly walked into the gap after respawning. Actual recorded totals reached 2 samples, 2 calms and **96 returns**. These counters and the complete failed trace remain preserved. This is a navigation-harness failure, not campaign acceptance or evidence that the game requires 96 returns. The browser was paused for diagnosis.
+
+Root and the mechanics worker identified the elevation error: approach x4435 still lies on the summit at y545, about490 pixels above the first crossing leaf. Horizontal arrival was incorrectly treated as a suitable takeoff elevation. The controller now uses ordinary Down until grounded on soil before the first crossing hop. It also predicts braking, releases inputs reliably, tracks airborne-to-grounded transitions, requires each intended platform ID, validates soil exits, and immediately stops/pauses on a return or wrong landing. The repeated 28-attempt gap walk has been removed.
+
+Repair was validated through ordinary controls from the existing earned save: Return to last rest, two summit hops, approach x4425/y483 on terrace-1-4, Down to soil, then the four intended crossing leaves. Actual IDs matched crossing-1-0 through crossing-1-3; the exit was x5560.58/y1058 on soil-2. The return count stayed at96 throughout repair. No state or counters were reset. Source files and assets were not edited.
+
+The run was saved and its Chrome/CLI closed at about18:36 UTC. It is explicitly NOT an acceptance run. A fresh full route will follow the whole final content freeze, after the newcomer's visual slot.
+
+Evidence under `artifacts/cold-play/frozen-30f0630-final20261201/`: `initial-state.json`, `gate-result.json`, `input-log.json`, `controller-repair.json`, `controller-summit-repair.json`, `controller-crossing-receipt.json`, `crossing1-summit-drop-soil-exit.png`, the preserved `profile/`, and start/end/network/integrity manifests. Harness syntax check passed after repair.
+
+## Final-content journal QA prepared
+
+Preparation only; no browser launch. `src/field-notes.js` is now included in core SHA256 and mandatory served-module coverage (7 JavaScript modules). Source inspection found 20 unique names and 20 unique descriptions, four per chapter. This is source evidence, not a rendered-UI pass.
+
+The final fresh campaign will open the journal through its pause-menu button after genuinely earning each chapter's four cultures. It will scroll each actual entry into view and compare its actual heading/paragraph against the frozen source observation, save per-chapter JSON plus top/bottom screenshots, then close through the journal's Back button before continuing. Missing finds are not created or seeded. Any text mismatch stops the run. Existing immediate return, wrong-landing, elevation and intended-platform checks remain enabled.

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 const base=process.env.STILLWILD_URL||'https://tals-devbox.github.io/stillwild/';
-const files=['index.html','style.css','src/main.js','src/simulation.js','src/levels.js','src/renderer.js','src/paint.js','src/audio.js','assets/icon.svg','assets/canopy.jpg','assets/marsh.jpg','assets/chasm.jpg','assets/crown.jpg','assets/flora.png','assets/insect-atlas-clean.png','assets/ledge.png','assets/hero-core.png','assets/hero-limbs.png','assets/heartbloom.png',...['field','marsh','chasm','heartbloom'].map(k=>`assets/audio/stillwild-${k}-score.mp3`)];
+const files=['index.html','style.css','src/main.js','src/field-notes.js','src/simulation.js','src/levels.js','src/renderer.js','src/paint.js','src/audio.js','assets/icon.svg','assets/canopy.jpg','assets/marsh.jpg','assets/chasm.jpg','assets/crown.jpg','assets/flora.png','assets/insect-atlas-clean.png','assets/ledge.png','assets/hero-core.png','assets/hero-limbs.png','assets/heartbloom.png',...['field','marsh','chasm','heartbloom'].map(k=>`assets/audio/stillwild-${k}-score.mp3`)];
 const hash=(data,file)=>createHash('sha256').update(/\.(html|css|js|svg)$/.test(file)?data.toString('utf8').replace(/\r\n/g,'\n'):data).digest('hex');
 const checks=[];
 for(let start=0;start<files.length;start+=4){

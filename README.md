@@ -12,7 +12,7 @@ Move with **A/D** or **arrows**; **Space** jumps (hold for height); hold **E** o
 
 `node --test tests/*.test.mjs` runs fast simulation and music tests. `node tools/build.mjs` creates a static distribution under dist/. Authored asset/technical provenance is in docs/. Browser checks use optional local Playwright tooling, never a runtime dependency.
 
-Explore the Breathing Canopy, Glassfen, Sleeping Span, Copper Crown and First Clearing. Gather 20 living cultures, befriend the creatures guarding them, and restore the Heartbloom's root filter. Friends follow your song; a giant sleeper makes a bridge across the ravine. Four original instrumental tracks accompany the journey, with local synthesized ambience and gameplay sounds.
+Explore the Breathing Canopy, Glassfen, Sleeping Span, Copper Crown and First Clearing. Gather 20 living cultures, befriend the creatures guarding them, and restore the Heartbloom's root filter. Friends follow your song; a giant sleeper makes a bridge across the ravine. Four original instrumental tracks accompany the journey, with local synthesized ambience and gameplay sounds. Each collected culture adds its own original observation to the field journal.
 
 Original game/illustration/music sources are retained in [asset provenance](docs/assets.md). Generated paintings are original OpenAI image-generation outputs and produced music uses Eleven Music v2; no film/game artwork, characters or music were imported. The game draws inspiration from ecological empathy, visual depth and thoughtful natural movement, without claiming affiliation with any referenced work.
 

@@ -1,9 +1,13 @@
-# Stillwild final visual review
+# Stillwild final visual review · 1 December 2026
 
-**Pass for the sampled stills.** No clear visual blocker in the six frames supplied for review of runtime f08c5a3. The painted environments have distinct palettes and convincing depth, especially the violet wetland in `biome-2.png` and the amber canopy in `biome-4.png`. Mossy platform edges read as traversable, and the caterpillar's back forms a continuous visible path in `bridge-middle.png` that leads onto the right bank in `bridge-right.png`. The journal has a clear heading and return action.
+**PASS for the seven sampled stills from candidate 30f0630.** No visual blocker observed in this set. The mint canopy, violet wetland and blue ravine separate by value and palette. In the corrected biome fixtures the opaque ochre explorer, insect target and moss landing edges are identifiable at gameplay scale. The pose sheet has distinct jump, descent and charm silhouettes. The bridge holds one readable painted contact surface through the reviewed middle section.
 
-1. **Gameplay readability risk.** In `biome-1.png` and `biome-4.png`, the explorer's coat and the beetle sit close to the mossy backdrop in value. Both are identifiable in the stills. If normal-speed play loses either silhouette, add a restrained edge highlight and keep the wind-up distinct from idle by pose.
-2. **Bridge finish, taste.** The repeated leaf plates and straight top edge in `bridge-middle.png` make the body look tiled. The profile reads as an animal again at the head in `bridge-right.png`. More variation in the plates near the head and tail would help at close range. Preserve the continuous painted contact surface.
-3. **Journal legibility, polish.** The muted guidance and footer in `journal-short.png` are faint against the cream paper. Darken the small type while preserving the visual hierarchy.
+**Heartbloom.** The matched pair shows closed petals opening and blue water appearing from the very same dark root opening. The changed environmental state reads clearly. The stills do not include the player's triggering action.
 
-Evidence is limited to seeded renderer stills. Parallax and wind-up readability in motion, foot contact at the bridge joins, audio, and campaign completion belong to the separate playtest. No browser was launched for this review.
+**Charm guidance.** The upper-right card leaves the explorer, insect, guarded vial and footing visible in the sampled layout. Highlighted Hold E, the trust bar, and the world-space ring give the player a state to act on. The still only shows the listening step.
+
+1. **Guidance polish.** In `insect-listening.png`, the left brief says “Dodge a warning,” while the right card says Watch → Dodge → Hold E. “Watch for the warning, dodge the attack, then hold E while it rests” would align both cues. The current card is clear enough in this sampled state. Check actual unaided comprehension in play.
+2. **Scenic polish.** The straight cut where the dark teal base starts under the left edge of the Heartbloom platform is visible in both matched frames. Feather or cover that join with painted roots if the scene receives another art pass.
+3. **Taste.** The repeated leaf plates still make the bridge middle look tiled. A few varied plate silhouettes would help the animal read across the span. The continuous top edge already does its job visually.
+
+**Scope.** Reviewed only `biome-1.png`, `biome-2.png`, `bridge-middle.png`, the two Heartbloom frames, `insect-listening.png` and `hero-poses.png`. These are renderer diagnostics. Animation in motion, contact, unaided teaching, audio and campaign completion require separate evidence. No browser launched.

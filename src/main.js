@@ -2,6 +2,7 @@ import {createGame,updateGame,serializeGame,restartCheckpoint,getObjective,PHYSI
 import {LEVELS} from './levels.js';
 import {createRenderer} from './renderer.js';
 import {createAudio} from './audio.js';
+import {getFieldNote} from './field-notes.js';
 
 const $=id=>document.getElementById(id);
 const setText=(id,value)=>{const text=String(value);if($(id).textContent!==text)$(id).textContent=text;};
@@ -77,7 +78,7 @@ function journal(){
 const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function renderJournal(){
  $('journal-location').textContent=`${state.levelIndex+1} / ${LEVELS.length} · ${state.level.name}`;
- const entries=state.samples.map(s=>`<article class="journal-entry ${s.collected?'':'unfound'}"><span class="specimen" aria-hidden="true">${s.collected?'❧':'◇'}</span><div><h3>${escapeHTML(s.collected?s.name:'Unrecorded specimen')}</h3><p>${escapeHTML(s.collected?(s.description||s.note||specimenNote(s.kind)):s.hint||'Follow the golden field markers. Living samples shimmer above the trail.')}</p></div></article>`);
+ const entries=state.samples.map(s=>`<article class="journal-entry ${s.collected?'':'unfound'}"><span class="specimen" aria-hidden="true">${s.collected?'❧':'◇'}</span><div><h3>${escapeHTML(s.collected?s.name:'Unrecorded specimen')}</h3><p>${escapeHTML(s.collected?(s.description||s.note||getFieldNote(state.level.id,s)||specimenNote(s.kind)):s.hint||'Follow the golden field markers. Living samples shimmer above the trail.')}</p></div></article>`);
  const calm=state.insects.filter(i=>i.state==='calm');
  if(calm.length)entries.push(`<article class="journal-entry"><span class="specimen">ஐ</span><div><h3>${calm.length} quiet companions</h3><p>A lowered body and pale green eyes mean trust. Some follow your song. The great glassroot sleeper lays its body across the ravine.</p></div></article>`);
  entries.push('<article class="journal-entry"><span class="specimen">◉</span><div><h3>Working in the spores</h3><p>Rest at the breathing flowers to refill. Amber pods carry spare energy. When an insect flares, step or jump aside. Hold E or X while it rests to answer its call. A fall returns you to your last rest; your field notes and friendships remain.</p></div></article>');

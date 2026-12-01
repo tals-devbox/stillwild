@@ -2,7 +2,7 @@
 
 Engine frozen on 2026-12-01. Current `src/simulation.js` SHA-256:
 
-`38CB9FD8A99FFDA9096E9363F5A087842CDF1BEF59F1A6BB03C59A1506C92198`
+`BD13E8CF8D61B2A7B4265951799B848B7AEFB49FC5BD2BD46FC1B37FE88435C5`
 
 The original cue said “jump now” during the final 350 ms of every warning. Cold play exposed opposite failures: a pointblank flyer needed anticipation before attack onset, while a distant moth reached the player after that early jump had descended. Changing the attack label to “stay clear” did not solve the distant approach.
 

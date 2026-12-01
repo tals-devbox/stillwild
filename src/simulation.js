@@ -306,5 +306,5 @@ export function getObjective(s) {
   if(!remaining.length)return s.levelIndex===4?'Bring the cultures to the hollow tree. Press E to restore the root filter.':'Reach the glowing passage at the right edge; press E to continue.';
   const bridge=s.insects.find(i=>i.type==='caterpillar');
   if(bridge&&bridge.state!=='calm'&&s.player.x>4400)return 'Befriend the great sleeper: dodge its feelers, then hold E while it rests.';
-  return `Gather ${remaining.length} living culture${remaining.length===1?'':'s'}. Dodge a warning, then hold E near the resting insect.`;
+  return `Gather ${remaining.length} living culture${remaining.length===1?'':'s'}. Watch for the warning, dodge the rush, then hold E while it rests.`;
 }
