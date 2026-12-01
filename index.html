@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#123c3d">
+  <meta name="description" content="A hand-painted jungle adventure. Gather living samples, keep your rebreather alive, and turn frightened insects into companions.">
+  <title>Stillwild · The Glassroot Journey</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="game-shell">
+    <canvas id="world" aria-label="Stillwild game world. Use arrow keys or A and D to move, Space to jump, E or X to soothe insects."></canvas>
+    <div class="screen-grain" aria-hidden="true"></div>
+    <section id="title-screen" class="overlay title-screen">
+      <div class="title-art-shade"></div>
+      <div class="title-content">
+        <span class="eyebrow">A FIELD JOURNEY</span>
+        <h1>Stillwild<span class="title-leaf" aria-hidden="true">❧</span></h1>
+        <p class="subtitle">The Glassroot Journey</p>
+        <p class="opening-copy">The air has changed. The jungle is frightened.<br>Bring its living samples home. Listen to what stirs.</p>
+        <div class="title-actions">
+          <button id="begin" class="primary">Begin the journey <span aria-hidden="true">→</span></button>
+          <button id="continue" class="secondary hidden">Continue <span id="continue-chapter"></span></button>
+        </div>
+        <div class="start-controls"><span><kbd>←</kbd><kbd>→</kbd> move</span><span><kbd>Space</kbd> jump</span><span><kbd>E</kbd> hold to soothe</span></div>
+        <p class="title-note">Five chapters · a short adventure · progress saved on this browser</p>
+      </div>
+      <button id="title-sound" class="quiet-button title-sound" aria-label="Toggle sound">♪ Sound on</button>
+      <span class="edition-mark">A game by Morrow</span>
+    </section>
+
+    <header id="hud" class="hidden">
+      <div class="chapter-card"><span id="chapter-number" class="eyebrow">FIELD NOTE 01</span><h2 id="chapter-name">Fernwell</h2></div>
+      <div class="breather-card"><div class="breather-label"><span class="breather-symbol" aria-hidden="true">◉</span><span>REBREATHER</span><strong id="energy-label">100</strong></div><div class="energy-track"><div id="energy-fill"></div></div></div>
+      <div class="field-count"><span class="sample-mark" aria-hidden="true">✧</span><strong id="sample-count">0 / 3</strong><span>samples</span></div>
+      <nav class="hud-actions" aria-label="Game controls"><button id="sound-toggle" class="icon-button" aria-label="Mute sound" title="Sound (M)">♪</button><button id="journal-toggle" class="icon-button" aria-label="Open field journal" title="Field journal (Tab)">☷</button><button id="pause-toggle" class="icon-button" aria-label="Pause game" title="Pause (Escape)">Ⅱ</button></nav>
+    </header>
+    <div id="objective" class="objective hidden"><span class="objective-dot"></span><span id="objective-text"></span></div>
+    <div id="message" class="message hidden" role="status" aria-live="polite"></div>
+    <div id="chapter-reveal" class="chapter-reveal hidden"><span id="reveal-number" class="eyebrow"></span><h2 id="reveal-name"></h2></div>
+    <div id="controls-hint" class="controls-hint hidden"><span><kbd>A D</kbd> move</span><span><kbd>Space</kbd> jump / hold higher</span><span><kbd>E</kbd> hold to soothe</span><span><kbd>Tab</kbd> field journal</span></div>
+    <div id="touch-controls" class="touch-controls hidden" aria-label="Touch game controls"><div><button data-input="left" aria-label="Move left">←</button><button data-input="right" aria-label="Move right">→</button></div><div><button data-input="charm" aria-label="Hold to soothe">❧</button><button data-input="jump" aria-label="Jump">↑</button></div></div>
+
+    <section id="pause-screen" class="overlay menu-screen hidden" aria-labelledby="pause-title"><div class="menu-card"><span class="eyebrow">CATCH YOUR BREATH</span><h2 id="pause-title">A moment of stillness</h2><button id="resume" class="primary">Return to the jungle</button><button id="journal-from-pause" class="secondary">Field journal</button><button id="restart-checkpoint" class="secondary">Return to the last rest</button><div class="setting"><label for="volume">Sound level</label><input id="volume" type="range" min="0" max="100" value="45"></div><label class="check-setting"><input type="checkbox" id="keep-controls"> Keep controls visible</label><label class="check-setting"><input type="checkbox" id="reduce-motion"> Gentle camera & fewer particles</label><button id="fullscreen" class="text-button">Enter fullscreen</button><button id="save-quit" class="text-button">Save & return to title</button><small>Your discoveries are kept when you return to a rest.</small></div></section>
+    <section id="journal-screen" class="overlay menu-screen hidden" aria-labelledby="journal-title"><div class="journal-card"><button id="close-journal" class="journal-close" aria-label="Close journal">×</button><span class="eyebrow">THE GLASSROOT EXPEDITION</span><h2 id="journal-title">Field journal</h2><p id="journal-location" class="journal-location"></p><div id="journal-pages"></div><div class="journal-bottom"><span id="journal-stats"></span><button id="journal-back" class="primary">Back to the trail</button></div></div></section>
+    <section id="ending-screen" class="overlay ending-screen hidden"><div class="ending-content"><span class="eyebrow">THE HEARTBLOOM OPENS</span><h2>Let the wild breathe.</h2><p>You carried living knowledge through the spores.<br>The insects remember your song.</p><div id="ending-stats" class="ending-stats"></div><p id="ending-note">The canopy settles. Somewhere behind you, a small pair of wings follows.</p><button id="ending-explore" class="primary">Stay a little longer</button><button id="ending-title" class="text-button">Return to title</button><details class="credits"><summary>Made for this journey</summary><p>Original game, painted environments, animated illustrations and composed score by Morrow and the creative team. Original scenery generated with OpenAI image generation. No borrowed film characters, music or game assets.</p></details></div></section>
+    <dialog id="new-confirm"><h2>Begin again?</h2><p>This replaces the saved journey in this browser.</p><div><button id="cancel-new" class="secondary">Keep my journey</button><button id="confirm-new" class="primary">Begin anew</button></div></dialog>
+    <div id="load-error" class="hidden" role="alert">The trail could not be loaded. Please refresh the page.</div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

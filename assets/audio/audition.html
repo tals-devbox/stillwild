@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stillwild · Score room</title>
+<style>body{background:#132c2d;color:#ece4cb;font:18px Georgia,serif;max-width:700px;margin:8vh auto;padding:30px}h1{font-weight:400}button,select,input{font:inherit;margin:8px 8px 8px 0;padding:10px;background:#264a47;color:#ece4cb;border:1px solid #89a794;border-radius:8px}p{line-height:1.5}small{color:#a8c1ad}</style>
+<h1>Stillwild · A Place That Answers</h1><p>An original eight-bar melody, answered an octave below. Five arrangements share its memory.</p>
+<select id="scene"></select><br><button id="start">Listen</button><button id="pause">Pause</button><br>
+<label>Level <input id="volume" type="range" min="0" max="1" value=".38" step=".01"></label>
+<p><button data-cue="calm">Wildlife answers</button><button data-cue="sample">Discovery</button><button data-cue="bridge">Living bridge</button><button data-cue="ending">Restoration</button></p>
+<p><small>Fully local Web Audio. No recordings, external samples, or copied melodies. Music begins only when you press Listen.</small></p>
+<p><a style="color:#e0b56c" href="stillwild-score-preview.wav">Rendered score excerpt</a></p>
+<script type="module">
+import{createAudio,SCORE_SCENES}from'../../src/audio.js';
+const audio=createAudio();window.audition=audio;
+SCORE_SCENES.forEach((s,i)=>{const o=new Option(s.name,i);scene.add(o)});
+start.onclick=()=>audio.unlock();pause.onclick=()=>audio.suspend();scene.onchange=()=>audio.setScene(+scene.value);
+volume.oninput=()=>audio.setVolume(+volume.value);document.querySelectorAll('[data-cue]').forEach(b=>b.onclick=()=>audio.event(b.dataset.cue));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.suspend()});
+</script>

@@ -1,0 +1,58 @@
+{
+  "metrics": [
+    {
+      "scene": 0,
+      "seconds": 34,
+      "peak": 0.08368349447846413,
+      "rms": 0.02129766339639515,
+      "nonfinite": 0,
+      "clipped": 0,
+      "deltaPeak": 0.019404811086133122
+    },
+    {
+      "scene": 1,
+      "seconds": 12,
+      "peak": 0.0844845362007618,
+      "rms": 0.019687357169485213,
+      "nonfinite": 0,
+      "clipped": 0,
+      "deltaPeak": 0.01257015299052
+    },
+    {
+      "scene": 2,
+      "seconds": 12,
+      "peak": 0.09321513772010803,
+      "rms": 0.02065859438908991,
+      "nonfinite": 0,
+      "clipped": 0,
+      "deltaPeak": 0.01764521561563015
+    },
+    {
+      "scene": 3,
+      "seconds": 12,
+      "peak": 0.0699375718832016,
+      "rms": 0.01820797046348114,
+      "nonfinite": 0,
+      "clipped": 0,
+      "deltaPeak": 0.015452147461473942
+    },
+    {
+      "scene": 4,
+      "seconds": 12,
+      "peak": 0.08409812673926353,
+      "rms": 0.022514186008177707,
+      "nonfinite": 0,
+      "clipped": 0,
+      "deltaPeak": 0.02037211414426565
+    }
+  ],
+  "seconds": 82,
+  "sampleRate": 22050,
+  "runtime": {
+    "gestureOnly": true,
+    "suspendResume": true,
+    "engineEvents": true,
+    "contextClosed": true,
+    "oscillatorsValidated": 118
+  }
+}
