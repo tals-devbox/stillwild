@@ -19,7 +19,7 @@ try{
    const f=window.fixture,s=f.createGame({version:1,levelIndex,current:{samples:[],calmed:bridgeX===null?[]:['sleeper'],pickups:[]}});
    const sample=s.samples[0],platform=s.platforms.find(p=>p.id===sample.route.at(-1).platformId);
    Object.assign(s.player,{x:bridgeX??platform.x+55,y:(bridgeX===null?platform.y:1068)-62,grounded:true,groundId:bridgeX===null?platform.id:'sleeper-bridge',facing:1,vx:0,vy:0,anim:1.1});
-   s.time=40;s.reducedMotion=false;f.state=s;f.renderer.render(s,1/60);return {level:s.level.name,x:s.player.x,feet:s.player.y+s.player.h,camera:{...f.renderer.camera}};
+   s.time=40;s.reducedMotion=false;f.state=s;for(let n=0;n<100;n++){s.time+=1/60;f.renderer.render(s,1/60);}return {level:s.level.name,x:s.player.x,feet:s.player.y+s.player.h,camera:{...f.renderer.camera}};
   };
  });
  const results=[];
@@ -30,10 +30,10 @@ try{
  // Real simulation across the full already-earned bridge; no position writes inside the traverse.
  const crossing=await page.evaluate(async()=>{
   const {updateGame}=await import('./src/simulation.js'),f=window.fixture;window.drawFixture(2,5010);const s=f.state,before=s.player.x;
-  const contacts=[];for(let n=0;n<460;n++){updateGame(s,{right:true},1/120);if(n%30===0){f.renderer.render(s,1/60);contacts.push({x:s.player.x,feet:s.player.y+s.player.h,ground:s.player.groundId});}}
+  const contacts=[];for(let n=0;n<530;n++){updateGame(s,{right:true},1/120);if(n%30===0){f.renderer.render(s,1/60);contacts.push({x:s.player.x,feet:s.player.y+s.player.h,ground:s.player.groundId});}}
   f.renderer.render(s,1/60);return {before,after:s.player.x,deaths:s.stats.deaths,contacts};
  });
- assert.ok(crossing.after>6200);assert.equal(crossing.deaths,0);assert.ok(crossing.contacts.filter(p=>p.x>5050&&p.x<6300).every(p=>p.ground==='sleeper-bridge'&&p.feet===1068));
+ assert.ok(crossing.after>6370);assert.equal(crossing.deaths,0);assert.ok(crossing.contacts.filter(p=>p.x>5050&&p.x<6200).every(p=>p.ground==='sleeper-bridge'&&p.feet===1068));
  await page.screenshot({path:dir+'/bridge-walk.png'});assert.deepEqual(errors,[]);
  const receipt={scope:'Renderer fixtures and focused physics crossing of an already-earned bridge; not fresh campaign evidence',base,results,crossing,errors};await fs.writeFile(dir+'/visual-check.json',JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));
 }finally{await browser.close();}

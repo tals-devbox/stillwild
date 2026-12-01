@@ -36,7 +36,12 @@ try{
   const {targetId}=await call('Target.createTarget',{url:`http://127.0.0.1:${port}/assets/audio/audition.html`});
   const {sessionId}=await call('Target.attachToTarget',{targetId,flatten:true});
   await call('Runtime.enable',{},sessionId);
-  await new Promise(r=>setTimeout(r,500));
+  let ready=false;
+  for(let attempt=0;attempt<100;attempt++){
+    const check=await call('Runtime.evaluate',{returnByValue:true,expression:`document.readyState==='complete'&&location.href.startsWith('http://127.0.0.1:${port}/')`},sessionId).catch(()=>null);
+    if(check?.result?.value){ready=true;break;}await new Promise(r=>setTimeout(r,100));
+  }
+  if(!ready)throw new Error('Audition page navigation did not complete');
   const runtime=await call('Runtime.evaluate',{awaitPromise:true,returnByValue:true,userGesture:true,expression:`(async()=>{
     const {createAudio}=await import('/src/audio.js');
     const instances=[];

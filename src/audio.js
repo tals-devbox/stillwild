@@ -27,6 +27,20 @@ export const SCORE_SCENES = Object.freeze([
   {name:'What Remains Alive',bpm:60,root:50,flute:1,bow:.85,bell:.45,wind:.25,water:.5,birds:.7,cutoff:4600,major:true},
 ]);
 
+export const PRODUCED_SCORE_FILES=Object.freeze([
+  'stillwild-field-score.mp3','stillwild-marsh-score.mp3','stillwild-chasm-score.mp3',
+  'stillwild-marsh-score.mp3','stillwild-heartbloom-score.mp3',
+]);
+export function measureBed(buffer) {
+  let squares=0,peak=0,count=0;
+  for(let channel=0;channel<buffer.numberOfChannels;channel++){
+    const data=buffer.getChannelData(channel);
+    for(let i=0;i<data.length;i+=8){const v=data[i];if(!Number.isFinite(v))throw new Error('Nonfinite produced audio');squares+=v*v;peak=Math.max(peak,Math.abs(v));count++;}
+  }
+  const rms=Math.sqrt(squares/Math.max(1,count));
+  return {rms,peak,gain:Math.min(.42,.064/Math.max(.001,rms),.28/Math.max(.001,peak))};
+}
+
 export const midiFrequency = midi => 440 * 2 ** ((midi-69)/12);
 export const clampVolume = value => Number.isFinite(Number(value)) ? Math.max(0,Math.min(1,Number(value))) : .38;
 export function melodyPitch(offset, major=false) {
@@ -70,6 +84,8 @@ export function createAudio(options={}) {
   let sceneIndex=0,ending=false,bar=0,nextBar=0,timer=null,currentGroup=null;
   let previousCharming=false,stepClock=0,charmClock=0,lastBird=0;
   let ambientNodes=[],ambientBus=null,retiredAmbience=[],retiredGroups=[];
+  let bedGroup=null,transportVersion=0,sceneVersion=0;
+  const bedCache=new Map(),bedLoads=new Map(),bedFailures=new Set(),bedRetired=[];
   const active=new Set(),cooldowns=new Map(),groupSends=new Map();
   const random=(()=>{let seed=0x57A11D;return()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};})();
   const later=(param,value,t,duration=.12)=>{
@@ -182,13 +198,66 @@ export function createAudio(options={}) {
     const old=currentGroup;later(old.gain.gain,0,ctx.currentTime,1.8);later(old.wetGain.gain,0,ctx.currentTime,1.8);
     retiredGroups.push({node:old.gain,wetNode:old.wetGain,at:ctx.currentTime+7});currentGroup=null;
   }
+  function retireBed() {
+    if(!bedGroup||!ctx)return;
+    const old=bedGroup;bedGroup=null;
+    later(old.gain.gain,0,ctx.currentTime,2.5);
+    for(const source of old.sources)try{source.stop(ctx.currentTime+3.2);}catch{}
+    bedRetired.push({node:old.gain,at:ctx.currentTime+3.6});
+  }
+  function scheduleBed(group,start) {
+    const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=group.buffer;
+    const duration=group.buffer.duration,fade=Math.min(4.5,duration*.15),steps=48;
+    const enter=new Float32Array(steps),leave=new Float32Array(steps);
+    for(let i=0;i<steps;i++){enter[i]=Math.sin(i/(steps-1)*Math.PI*.5)*group.level;leave[i]=Math.cos(i/(steps-1)*Math.PI*.5)*group.level;}
+    gain.gain.value=0;gain.gain.setValueCurveAtTime(enter,start,fade);
+    gain.gain.setValueCurveAtTime(leave,start+duration-fade,fade);
+    source.connect(gain);gain.connect(group.gain);group.sources.add(source);active.add(source);
+    source.onended=()=>{group.sources.delete(source);active.delete(source);source.disconnect();gain.disconnect();};
+    source.start(start);source.stop(start+duration+.02);
+    group.next=start+duration-fade;
+  }
+  function startBed(key,record) {
+    if(destroyed||paused||!unlocked||!ctx||ctx.state!=='running'||bedGroup?.key===key)return;
+    retireBed();retireGroup();
+    const gain=ctx.createGain();gain.gain.value=1;gain.connect(master);
+    bedGroup={key,buffer:record.buffer,level:record.gain,gain,sources:new Set(),next:0};
+    scheduleBed(bedGroup,ctx.currentTime+.05);
+  }
+  function ensureBed() {
+    if(options.produced===false||options.offlineDuration||!ctx||!unlocked||destroyed)return;
+    const key=PRODUCED_SCORE_FILES[sceneIndex],version=sceneVersion;
+    if(bedGroup?.key===key||bedFailures.has(key))return;
+    if(bedCache.has(key)){if(!paused)startBed(key,bedCache.get(key));return;}
+    if(!bedLoads.has(key)){
+      const context=ctx,fetcher=options.fetch||globalThis.fetch;
+      if(!fetcher){bedFailures.add(key);return;}
+      const promise=(async()=>{
+        const response=await fetcher(new URL(`../assets/audio/${key}`,import.meta.url).href);
+        if(!response.ok)throw new Error('Produced music unavailable');
+        const bytes=await response.arrayBuffer();if(destroyed||ctx!==context)return null;
+        const buffer=await context.decodeAudioData(bytes);if(destroyed||ctx!==context)return null;
+        if(!Number.isFinite(buffer.duration)||buffer.duration<8)throw new Error('Produced music too short');
+        const record={buffer,...measureBed(buffer)};bedCache.set(key,record);
+        // Keep at most two decoded long tracks; MP3 files remain browser-cacheable.
+        while(bedCache.size>2){const victim=[...bedCache.keys()].find(k=>k!==key&&k!==bedGroup?.key);if(!victim)break;bedCache.delete(victim);}
+        return record;
+      })().catch(()=>{bedFailures.add(key);return null;}).finally(()=>bedLoads.delete(key));
+      bedLoads.set(key,promise);
+    }
+    bedLoads.get(key)?.then(record=>{
+      if(record&&!destroyed&&version===sceneVersion&&key===PRODUCED_SCORE_FILES[sceneIndex]&&!paused)startBed(key,record);
+    });
+  }
   function tick() {
     if(!ctx||paused||(!options.offlineDuration&&ctx.state!=='running')||destroyed)return;
     const now=ctx.currentTime;
+    for(let i=bedRetired.length-1;i>=0;i--)if(now>bedRetired[i].at){bedRetired[i].node.disconnect();bedRetired.splice(i,1);}
+    if(bedGroup&&bedGroup.next<now+1.2)scheduleBed(bedGroup,Math.max(bedGroup.next,now+.04));
     retiredGroups=retiredGroups.filter(item=>{if(now>item.at){groupSends.delete(item.node);item.node.disconnect();item.wetNode.disconnect();return false;}return true;});
     retiredAmbience=retiredAmbience.filter(item=>{if(now>item.at){for(const n of item.nodes)n.disconnect();return false;}return true;});
     if(nextBar<now-.1)nextBar=now+.1;
-    while(nextBar<now+(options.offlineDuration||1.2)){
+    while(!bedGroup&&nextBar<now+(options.offlineDuration||1.2)){
       if(!currentGroup)currentGroup=group();
       const score=planBar(sceneIndex,bar,ending);
       for(const note of score.notes){
@@ -245,14 +314,18 @@ export function createAudio(options={}) {
     if(destroyed)return false;
     try{
       if(!ctx&&!initialize())return false;
-      unlocked=true;paused=false;if(!options.offlineDuration)await ctx.resume();tick();return true;
+      unlocked=true;paused=false;const version=++transportVersion;
+      if(!options.offlineDuration)await ctx.resume();
+      if(destroyed)return false;
+      if(paused){if(ctx?.state==='running')await ctx.suspend();return true;}
+      if(version===transportVersion){tick();ensureBed();}return true;
     }catch{return false;}
   }
   function setScene(index) {
     const next=Math.max(0,Math.min(4,Number(index)|0));
     if(next===sceneIndex)return;
-    sceneIndex=next;ending=false;bar=0;
-    if(ctx){retireGroup();nextBar=ctx.currentTime+.2;setupAmbience();tick();}
+    sceneIndex=next;sceneVersion++;ending=false;bar=0;
+    if(ctx){retireGroup();if(bedGroup?.key!==PRODUCED_SCORE_FILES[next])retireBed();nextBar=ctx.currentTime+.2;setupAmbience();tick();ensureBed();}
   }
   function event(item) {
     if(!unlocked||paused||!ctx||ctx.state!=='running'||destroyed)return;
@@ -260,7 +333,7 @@ export function createAudio(options={}) {
     const now=ctx.currentTime;
     if(now-(cooldowns.get(type)??-99)<.13)return;
     cooldowns.set(type,now);
-    const root=SCORE_SCENES[sceneIndex].root;
+    const root=bedGroup?50:SCORE_SCENES[sceneIndex].root;
     if(['sample','collect','collected','sample-collected','discovery'].includes(type)){
       [24,31,38].forEach((n,i)=>bell(root+n,now+i*.14,1.9,.95-i*.18));
     }else if(['refill','energy','pickup','energy-pickup'].includes(type)){
@@ -291,8 +364,8 @@ export function createAudio(options={}) {
       noiseBurst(now,.15,330,.035);
     }else if(['ending','finish','finished','restoration','victory'].includes(type)){
       if(ending)return;
-      ending=true;sceneIndex=4;bar=0;retireGroup();nextBar=now+1.2;setupAmbience();
-      [0,7,16,23,26,31].forEach((n,i)=>tone('bow',50+n,now+i*.16,5.5,.8,fx));
+      ending=true;sceneIndex=4;bar=0;retireGroup();nextBar=now+1.2;setupAmbience();ensureBed();
+      (bedGroup?[0,7,14,19,26,31]:[0,7,16,23,26,31]).forEach((n,i)=>tone('bow',50+n,now+i*.16,5.5,.8,fx));
       [74,81,86].forEach((n,i)=>bell(n,now+.8+i*.32,4,.7));
     }
   }
@@ -312,8 +385,8 @@ export function createAudio(options={}) {
     if(charming){
       charmClock+=safeDt;
       if(!previousCharming||charmClock>2.9){
-        charmClock=0;const root=SCORE_SCENES[sceneIndex].root;
-        [19,24,22].forEach((n,i)=>tone('reed',root+melodyPitch(n,SCORE_SCENES[sceneIndex].major),ctx.currentTime+i*.26,.42,.47,fx));
+        charmClock=0;const root=bedGroup?50:SCORE_SCENES[sceneIndex].root;
+        [19,24,22].forEach((n,i)=>tone('reed',root+melodyPitch(n,!bedGroup&&SCORE_SCENES[sceneIndex].major),ctx.currentTime+i*.26,.42,.47,fx));
       }
     }else charmClock=0;
     previousCharming=charming;
@@ -321,16 +394,20 @@ export function createAudio(options={}) {
   }
   function setMuted(value){muted=Boolean(value);if(ctx)later(master.gain,muted?0:volume,ctx.currentTime,.09);}
   function setVolume(value){volume=clampVolume(value);if(ctx)later(master.gain,muted?0:volume,ctx.currentTime,.12);}
-  async function suspend(){paused=true;if(ctx&&ctx.state==='running')try{await ctx.suspend();}catch{}}
-  async function resume(){if(!unlocked||destroyed)return false;paused=false;if(ctx)try{await ctx.resume();tick();return true;}catch{}return false;}
+  async function suspend(){paused=true;++transportVersion;if(ctx&&ctx.state==='running')try{await ctx.suspend();}catch{}}
+  async function resume(){
+    if(!unlocked||destroyed)return false;paused=false;const version=++transportVersion;
+    if(ctx)try{await ctx.resume();if(destroyed)return false;if(paused){if(ctx.state==='running')await ctx.suspend();return true;}if(version===transportVersion){tick();ensureBed();}return true;}catch{}return false;
+  }
   async function destroy(){
-    destroyed=true;clearInterval(timer);timer=null;
+    destroyed=true;++transportVersion;++sceneVersion;clearInterval(timer);timer=null;bedCache.clear();
     for(const source of active){try{source.stop();}catch{}}active.clear();
     for(const node of ambientNodes){try{node.stop();}catch{}try{node.disconnect();}catch{}}ambientNodes=[];
     for(const old of retiredAmbience)for(const node of old.nodes){try{node.stop();}catch{}try{node.disconnect();}catch{}}retiredAmbience=[];
     if(ctx)try{await ctx.close();}catch{}ctx=null;
   }
-  return {unlock,setScene,update,event,setMuted,setVolume,suspend,resume,destroy};
+  const getStatus=()=>({mode:bedGroup?'produced':'procedural',track:bedGroup?.key||null,paused,unlocked,loading:[...bedLoads.keys()],failed:[...bedFailures],cached:[...bedCache.keys()],producedVoices:bedGroup?.sources.size||0,bedGain:bedGroup?.level||0});
+  return {unlock,setScene,update,event,setMuted,setVolume,suspend,resume,destroy,getStatus};
 }
 
 /** Render the actual score graph without a speaker or network. Tooling only. */

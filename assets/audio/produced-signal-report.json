@@ -1,0 +1,91 @@
+{
+  "runtime": {
+    "noAutoplay": true,
+    "noPregestureFetch": true,
+    "lateFetchStayedPaused": true,
+    "phaseFrozenOnPause": true,
+    "idempotentResume": true,
+    "muteVolume": true,
+    "sharedMarshPhase": true,
+    "staleSceneIgnored": true,
+    "contextClosed": true,
+    "starts": 3,
+    "lastStatus": {
+      "mode": "produced",
+      "track": "stillwild-heartbloom-score.mp3",
+      "paused": false,
+      "unlocked": true,
+      "loading": [],
+      "failed": [],
+      "cached": [
+        "stillwild-chasm-score.mp3",
+        "stillwild-heartbloom-score.mp3"
+      ],
+      "producedVoices": 1,
+      "bedGain": 0.42
+    }
+  },
+  "signals": [
+    {
+      "file": "stillwild-field-score.mp3",
+      "duration": 180.03591836734694,
+      "sampleRate": 22050,
+      "channels": 2,
+      "rms": 0.10335257425621246,
+      "peak": 0.757502555847168,
+      "gain": 0.3696357165248855,
+      "fullPeak": 0.8302550315856934,
+      "clipped": 0,
+      "nonfinite": 0,
+      "defaultPostMasterRms": 0.014517065079156882
+    },
+    {
+      "file": "stillwild-marsh-score.mp3",
+      "duration": 120.0326530612245,
+      "sampleRate": 22050,
+      "channels": 2,
+      "rms": 0.12401474977462562,
+      "peak": 0.9001128077507019,
+      "gain": 0.31107212072639423,
+      "fullPeak": 0.9098578095436096,
+      "clipped": 0,
+      "nonfinite": 0,
+      "defaultPostMasterRms": 0.014659461861223447
+    },
+    {
+      "file": "stillwild-chasm-score.mp3",
+      "duration": 120.0326530612245,
+      "sampleRate": 22050,
+      "channels": 2,
+      "rms": 0.1070964469865245,
+      "peak": 0.8352048397064209,
+      "gain": 0.3352470995000718,
+      "fullPeak": 0.8538563251495361,
+      "clipped": 0,
+      "nonfinite": 0,
+      "defaultPostMasterRms": 0.013643433823218306
+    },
+    {
+      "file": "stillwild-heartbloom-score.mp3",
+      "duration": 120.0326530612245,
+      "sampleRate": 22050,
+      "channels": 2,
+      "rms": 0.08551498148955057,
+      "peak": 0.6686257123947144,
+      "gain": 0.41876941734287615,
+      "fullPeak": 0.6817073225975037,
+      "clipped": 0,
+      "nonfinite": 0,
+      "defaultPostMasterRms": 0.013608202409537055
+    }
+  ],
+  "date": "2026-12-01T17:09:35.679Z",
+  "hardwareOutputMuted": true,
+  "hashes": {
+    "src/audio.js": "fda1406aab12a605da52f8647531df5a8888d767a020eb497160e36f241c61a6",
+    "assets/audio/stillwild-field-score.mp3": "b02a7ea202f48ca5f0cfd401717c219cc082f63979b545e7556c03bac70cc90e",
+    "assets/audio/stillwild-marsh-score.mp3": "f4cada2c77ba6f33a2a3c3ec21b80d97f32a07c1c3f0acaa93b64f283d9c2a34",
+    "assets/audio/stillwild-chasm-score.mp3": "8ae078e1b9b3aac22dec5767e8b7ff738dbf8c23e39589d17e41a93358baf85d",
+    "assets/audio/stillwild-heartbloom-score.mp3": "648ed20e62652fe7d83d2194010b4700631222c235b0774091d7fb5950098afe"
+  }
+}

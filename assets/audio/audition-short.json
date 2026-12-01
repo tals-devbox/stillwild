@@ -1,0 +1,16 @@
+{
+  "source": "stillwild-score-preview.wav",
+  "sourceStartSeconds": 14,
+  "sourceEndSeconds": 32,
+  "sourceSegmentSeconds": 18,
+  "decodedDuration": 18,
+  "decodedPeak": 0.08036116510629654,
+  "decodedRms": 0.021890677343294127,
+  "arrangement": "Breathing Canopy",
+  "mimeType": "audio/webm;codecs=opus",
+  "requestedBitsPerSecond": 16000,
+  "actualBitsPerSecond": 16000,
+  "bytes": 37557,
+  "processing": "Opus encoding only; original decoded mono mix, no gain/filter/normalization",
+  "hardwareOutput": false
+}
